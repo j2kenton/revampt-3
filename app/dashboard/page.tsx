@@ -7,7 +7,9 @@ import GoHomeButton from './GoHomeButton';
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
 
-  // This should never happen due to middleware, but add as defense-in-depth
+  // Server-side guard: redirect unauthenticated users to /login.
+  // (proxy.ts route-gating is disabled for interview practice — this is
+  // currently the only auth check protecting this page.)
   if (!session) {
     redirect('/login');
   }

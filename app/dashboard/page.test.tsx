@@ -1,7 +1,7 @@
 /**
  * Dashboard Page Tests
  *
- * Tests for the server-rendered dashboard page with middleware protection.
+ * Tests for the server-rendered dashboard page's own auth guard.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -133,8 +133,8 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/this is a protected route/i)).toBeInTheDocument();
   });
 
-  it('redirects to login when session is null (defense-in-depth)', async () => {
-    // Mock unauthenticated session (should not happen due to middleware, but test defense-in-depth)
+  it('redirects to login when session is null', async () => {
+    // Mock unauthenticated session — this page-level check is the only auth guard
     getServerSessionMock.mockResolvedValue(null);
 
     // Mock redirect to throw (simulating Next.js behavior)
