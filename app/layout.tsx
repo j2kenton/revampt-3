@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Next.js App with Authentication",
-  description: "A Next.js starter with authentication, state management, and testing configured.",
+  title: "Next.js App",
+  description: "A Next.js starter with state management and testing configured.",
 };
 
 export default function RootLayout({
