@@ -15,7 +15,7 @@ export default function Home() {
         />
 
         <div className="text-center space-y-4">
-          <h1 className="text-5xl font-bold text-white">Next.js App</h1>
+          <h1 className="text-5xl font-bold text-white">Blank Sample App</h1>
           <p className="text-xl text-gray-300 max-w-2xl">
             Dev server is running.
           </p>
