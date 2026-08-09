@@ -50,6 +50,8 @@ next-env.d.ts
 # agents
 AGENTS.md
 
+interview.pdf
+
 # BEGIN Ensemble managed meta resources
 # Managed by Ensemble. Do not edit this block manually.
 /artifacts/helper/
