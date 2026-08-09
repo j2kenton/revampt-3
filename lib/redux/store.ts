@@ -20,7 +20,7 @@ declare global {
 const persistConfig = {
   key: 'root',
   storage,
-  whitelist: ['counter', 'auth'], // Specify which reducers to persist
+  whitelist: ['counter', 'auth', 'orders'], // Specify which reducers to persist
   // blacklist: [], // Specify which reducers NOT to persist
 };
 
