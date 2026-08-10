@@ -27,6 +27,8 @@ const getLibraryCatalogMock = getLibraryCatalog as jest.MockedFunction<
 const loadedCatalog = {
   readers: [{ id: 'r1', label: 'Ada Lovelace' }],
   books: [{ id: 'b1', label: 'Dune, Frank Herbert' }],
+  hasReadersLoadError: false,
+  hasBooksLoadError: false,
   hasLoadError: false,
 };
 
@@ -73,6 +75,8 @@ describe('OrdersPage', () => {
     getLibraryCatalogMock.mockResolvedValue({
       readers: [],
       books: [],
+      hasReadersLoadError: true,
+      hasBooksLoadError: true,
       hasLoadError: true,
     });
 

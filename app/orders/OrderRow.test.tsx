@@ -52,7 +52,8 @@ function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
         books={books}
         canDelete={false}
         isDraft={false}
-        hasLoadError={false}
+        hasReadersLoadError={false}
+        hasBooksLoadError={false}
         focusRequestId={null}
         {...handlers}
         {...overrides}
@@ -152,7 +153,7 @@ describe('OrderRow', () => {
 
       expect(
         screen.getByRole('button', { name: /delete row/i }),
-      ).toHaveAccessibleDescription(/where the next pairing goes/i);
+      ).toHaveAccessibleDescription(/where the next entry goes/i);
     });
 
     it('ignores the click', async () => {
@@ -166,7 +167,12 @@ describe('OrderRow', () => {
   });
 
   it('disables a dropdown and says so when the catalog failed to load', () => {
-    renderRow({ readers: [], books: [], hasLoadError: true });
+    renderRow({
+      readers: [],
+      books: [],
+      hasReadersLoadError: true,
+      hasBooksLoadError: true,
+    });
 
     expect(
       screen.getByRole('combobox', { name: 'Reader name' }),
@@ -181,7 +187,12 @@ describe('OrderRow', () => {
   });
 
   it('distinguishes an empty catalog from a failed one', () => {
-    renderRow({ readers: [], books: [], hasLoadError: false });
+    renderRow({
+      readers: [],
+      books: [],
+      hasReadersLoadError: false,
+      hasBooksLoadError: false,
+    });
 
     expect(
       screen.getByRole('option', { name: 'No readers available' }),
@@ -189,6 +200,32 @@ describe('OrderRow', () => {
     expect(
       screen.getByRole('option', { name: 'No books available' }),
     ).toBeInTheDocument();
+  });
+
+  it('does not call a healthy dropdown unavailable when only the other source failed', () => {
+    // Readers failed to load; books loaded fine. Each select must reflect
+    // only its own source — a global error flag would wrongly disable and
+    // mislabel the book dropdown too.
+    renderRow({
+      readers: [],
+      books,
+      hasReadersLoadError: true,
+      hasBooksLoadError: false,
+    });
+
+    expect(
+      screen.getByRole('combobox', { name: 'Reader name' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('option', { name: 'Readers unavailable' }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('combobox', { name: 'Book title' }),
+    ).not.toBeDisabled();
+    expect(
+      screen.queryByRole('option', { name: 'Books unavailable' }),
+    ).not.toBeInTheDocument();
   });
 
   it('takes focus when the list asks it to', () => {

@@ -22,7 +22,8 @@ export const metadata: Metadata = {
  * with dark text; only the page chrome is light-on-dark.
  */
 export default async function OrdersPage() {
-  const { readers, books, hasLoadError } = await getLibraryCatalog();
+  const { readers, books, hasLoadError, hasReadersLoadError, hasBooksLoadError } =
+    await getLibraryCatalog();
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-950">
@@ -46,7 +47,8 @@ export default async function OrdersPage() {
         <OrderList
           readers={readers}
           books={books}
-          hasLoadError={hasLoadError}
+          hasReadersLoadError={hasReadersLoadError}
+          hasBooksLoadError={hasBooksLoadError}
         />
       </main>
     </div>

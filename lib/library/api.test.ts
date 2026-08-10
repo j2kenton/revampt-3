@@ -67,11 +67,13 @@ describe('getLibraryCatalog', () => {
     expect(catalog).toEqual({
       readers: [{ id: '1', label: 'Ada Lovelace' }],
       books: [{ id: 'b1', label: 'Dune, Frank Herbert' }],
+      hasReadersLoadError: false,
+      hasBooksLoadError: false,
       hasLoadError: false,
     });
   });
 
-  it('flags an error and empties only the failed list on a bad status', async () => {
+  it('flags only the failed source when one endpoint is down', async () => {
     respondWith((url) =>
       url.includes('randomusers')
         ? { ok: false, status: 503, json: async () => ({}) }
@@ -82,6 +84,8 @@ describe('getLibraryCatalog', () => {
 
     expect(catalog.readers).toEqual([]);
     expect(catalog.books).toEqual([{ id: 'b1', label: 'Dune, Frank Herbert' }]);
+    expect(catalog.hasReadersLoadError).toBe(true);
+    expect(catalog.hasBooksLoadError).toBe(false);
     expect(catalog.hasLoadError).toBe(true);
   });
 
@@ -90,7 +94,13 @@ describe('getLibraryCatalog', () => {
 
     const catalog = await getLibraryCatalog();
 
-    expect(catalog).toEqual({ readers: [], books: [], hasLoadError: true });
+    expect(catalog).toEqual({
+      readers: [],
+      books: [],
+      hasReadersLoadError: true,
+      hasBooksLoadError: true,
+      hasLoadError: true,
+    });
   });
 
   it('degrades instead of throwing when the network rejects', async () => {
@@ -99,6 +109,8 @@ describe('getLibraryCatalog', () => {
     await expect(getLibraryCatalog()).resolves.toEqual({
       readers: [],
       books: [],
+      hasReadersLoadError: true,
+      hasBooksLoadError: true,
       hasLoadError: true,
     });
   });

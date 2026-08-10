@@ -66,11 +66,15 @@ export async function getLibraryCatalog(): Promise<LibraryCatalog> {
     getBooks(),
   ]);
 
+  const hasReadersLoadError = readersResult.status === 'rejected';
+  const hasBooksLoadError = booksResult.status === 'rejected';
+
   return {
     readers: unwrapOptions(readersResult, 'readers'),
     books: unwrapOptions(booksResult, 'books'),
-    hasLoadError:
-      readersResult.status === 'rejected' || booksResult.status === 'rejected',
+    hasReadersLoadError,
+    hasBooksLoadError,
+    hasLoadError: hasReadersLoadError || hasBooksLoadError,
   };
 }
 

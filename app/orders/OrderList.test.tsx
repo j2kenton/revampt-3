@@ -100,7 +100,8 @@ function renderList({
         <OrderList
           readers={isCatalogUsable ? readers : []}
           books={isCatalogUsable ? books : []}
-          hasLoadError={hasLoadError}
+          hasReadersLoadError={hasLoadError}
+          hasBooksLoadError={hasLoadError}
         />
       </Provider>
     </StoreReadyContext.Provider>,
@@ -109,7 +110,7 @@ function renderList({
   return store;
 }
 
-/** Fills the single starting row with a valid pairing. */
+/** Fills the single starting row with a valid entry. */
 async function completeFirstRow(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(readerSelects()[0], 'r1');
   await user.selectOptions(bookSelects()[0], 'b1');
@@ -138,7 +139,7 @@ describe('OrderList', () => {
       renderList();
 
       await user.selectOptions(readerSelects()[0], 'r1');
-      // Half a pairing is not enough
+      // Half a entry is not enough
       expect(screen.getAllByRole('listitem')).toHaveLength(1);
 
       await user.selectOptions(bookSelects()[0], 'b1');
@@ -219,7 +220,7 @@ describe('OrderList', () => {
       expect(deleteButtons[0]).toHaveAttribute('aria-disabled', 'false');
       expect(deleteButtons[1]).toHaveAttribute('aria-disabled', 'true');
       expect(deleteButtons[1]).toHaveAccessibleDescription(
-        /where the next pairing goes/i,
+        /where the next entry goes/i,
       );
 
       await user.click(deleteButtons[1]);
@@ -564,7 +565,7 @@ describe('OrderList', () => {
       await user.click(screen.getByRole('button', { name: /save list/i }));
 
       expect(saveOrdersMock).toHaveBeenCalledWith([]);
-      expect(screen.getByText(/saved 0 pairings/i, VISIBLE_ONLY)).toBeInTheDocument();
+      expect(screen.getByText(/saved 0 entries/i, VISIBLE_ONLY)).toBeInTheDocument();
     });
 
     it('blocks the save and explains, without a round trip, while a row is incomplete', async () => {
@@ -596,7 +597,7 @@ describe('OrderList', () => {
       expect(saveOrdersMock).not.toHaveBeenCalled();
     });
 
-    /** Simulates a pairing chosen before the catalog request failed on reload. */
+    /** Simulates a entry chosen before the catalog request failed on reload. */
     const seedCompleteRow = (store: Store) => {
       store.dispatch({
         type: 'orders/setReader',
@@ -715,7 +716,7 @@ describe('OrderList', () => {
       expect(saveOrdersMock).not.toHaveBeenCalled();
     });
 
-    it('sends the rows without the trailing draft and counts pairings only', async () => {
+    it('sends the rows without the trailing draft and counts entries only', async () => {
       saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 1 });
       const user = userEvent.setup();
       renderList();
@@ -729,9 +730,9 @@ describe('OrderList', () => {
       // The same text lands in the sr-only live region too — query only the
       // visible confirmation.
       expect(
-        await screen.findByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        await screen.findByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(/saved 1 pairing/i);
+      expect(screen.getByRole('status')).toHaveTextContent(/saved 1 entry/i);
       expect(saveOrdersMock).toHaveBeenCalledWith([
         { id: 'initial-row', readerId: 'r1', bookId: 'b1' },
       ]);
@@ -745,13 +746,13 @@ describe('OrderList', () => {
       await completeFirstRow(user);
       await user.click(screen.getByRole('button', { name: /save list/i }));
       expect(
-        await screen.findByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        await screen.findByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).toBeInTheDocument();
 
       await user.selectOptions(bookSelects()[0], 'b2');
 
       expect(
-        screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        screen.queryByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).not.toBeInTheDocument();
     });
 
@@ -777,7 +778,7 @@ describe('OrderList', () => {
 
       // Confirming a list that no longer exists would be a lie
       expect(
-        screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        screen.queryByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).not.toBeInTheDocument();
       expect(readerSelects()[0]).toHaveValue('');
     });
@@ -789,7 +790,7 @@ describe('OrderList', () => {
 
       await completeFirstRow(user);
       await user.click(screen.getByRole('button', { name: /save list/i }));
-      await screen.findByText(/saved 1 pairing\./i, VISIBLE_ONLY);
+      await screen.findByText(/saved 1 entry\./i, VISIBLE_ONLY);
 
       // The snapshot is exactly the rows sent to the server — no draft
       expect(store.getState().orders.savedRows).toEqual([
@@ -821,10 +822,10 @@ describe('OrderList', () => {
       // finished, so "Saved" always means the list survives an immediate
       // reload.
       expect(
-        screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        screen.queryByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).not.toBeInTheDocument();
       expect(screen.getByRole('status')).not.toHaveTextContent(
-        /saved 1 pairing/i,
+        /saved 1 entry/i,
       );
 
       await act(async () => {
@@ -832,9 +833,9 @@ describe('OrderList', () => {
       });
 
       expect(
-        screen.getByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        screen.getByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(/saved 1 pairing/i);
+      expect(screen.getByRole('status')).toHaveTextContent(/saved 1 entry/i);
     });
 
     it('drops the confirmation entirely when the list changes during the flush', async () => {
@@ -861,10 +862,10 @@ describe('OrderList', () => {
 
       // Confirming would describe the pre-edit list, which no longer exists
       expect(
-        screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+        screen.queryByText(/saved 1 entry\./i, VISIBLE_ONLY),
       ).not.toBeInTheDocument();
       expect(screen.getByRole('status')).not.toHaveTextContent(
-        /saved 1 pairing/i,
+        /saved 1 entry/i,
       );
     });
 

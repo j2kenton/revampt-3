@@ -17,13 +17,18 @@ interface OrderRowProps {
   canDelete: boolean;
   /**
    * This row is the trailing fully-empty draft — the always-present blank row
-   * the next pairing goes into. It cannot be deleted, and the hint says why.
+   * the next entry goes into. It cannot be deleted, and the hint says why.
    */
   isDraft: boolean;
   /** Last row in display order — gets extra bottom padding inside the box. */
   isLast?: boolean;
-  /** The catalog request failed, so empty dropdowns are an error, not a result. */
-  hasLoadError: boolean;
+  /**
+   * Tracked per source, not as one combined flag: the reader and book
+   * requests fail independently, so a select whose own source loaded fine
+   * must never claim to be unavailable just because the other one failed.
+   */
+  hasReadersLoadError: boolean;
+  hasBooksLoadError: boolean;
   /**
    * Identifies the list's *latest* request for this row to take focus, or
    * null when the request isn't for this row. A counter rather than a boolean
@@ -59,7 +64,7 @@ function placeholderFor(
 }
 
 /**
- * One reader/book pairing.
+ * One reader/book entry.
  *
  * Presentational: every state change is reported upward so the list owns both
  * the store writes and the focus/announcement side effects that follow them.
@@ -72,7 +77,8 @@ export default function OrderRow({
   canDelete,
   isDraft,
   isLast = false,
-  hasLoadError,
+  hasReadersLoadError,
+  hasBooksLoadError,
   focusRequestId,
   onReaderChange,
   onBookChange,
@@ -125,7 +131,7 @@ export default function OrderRow({
               'Readers',
               'reader',
               readers.length,
-              hasLoadError,
+              hasReadersLoadError,
             )}
             value={row.readerId ?? ''}
             options={readers}
@@ -141,7 +147,7 @@ export default function OrderRow({
               'Books',
               'book',
               books.length,
-              hasLoadError,
+              hasBooksLoadError,
             )}
             value={row.bookId ?? ''}
             options={books}
@@ -182,7 +188,7 @@ export default function OrderRow({
         {!canDelete && (
           <p id={deleteHintId} className="sr-only">
             {isDraft
-              ? 'The empty row at the end is where the next pairing goes.'
+              ? 'The empty row at the end is where the next entry goes.'
               : 'A list always keeps at least one row.'}
           </p>
         )}

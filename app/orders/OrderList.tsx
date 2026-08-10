@@ -33,7 +33,8 @@ import { sortRows, type SortDirection } from './sortRows';
 interface OrderListProps {
   readers: SelectOption[];
   books: SelectOption[];
-  hasLoadError: boolean;
+  hasReadersLoadError: boolean;
+  hasBooksLoadError: boolean;
 }
 
 /**
@@ -66,8 +67,8 @@ const nextRequest = <T,>(
 const rowCount = (count: number): string =>
   `${count} ${count === 1 ? 'row' : 'rows'}`;
 
-const pairingCount = (count: number): string =>
-  `${count} ${count === 1 ? 'pairing' : 'pairings'}`;
+const entryCount = (count: number): string =>
+  `${count} ${count === 1 ? 'entry' : 'entries'}`;
 
 /** Falsy covers both null and the '' a re-selected placeholder writes. */
 const isEmptyRow = (row: OrderRowState): boolean =>
@@ -110,8 +111,14 @@ const SORT_OPTIONS: SelectOption[] = [
 export default function OrderList({
   readers,
   books,
-  hasLoadError,
+  hasReadersLoadError,
+  hasBooksLoadError,
 }: OrderListProps) {
+  // Combined for the save-gating logic below, which only needs to know that
+  // *something* failed — the per-source detail goes to each row instead, so
+  // a select for the source that loaded fine never claims to be unavailable.
+  const hasLoadError = hasReadersLoadError || hasBooksLoadError;
+
   const dispatch = useAppDispatch();
   const rows = useAppSelector((state) => state.orders.rows);
 
@@ -358,7 +365,7 @@ export default function OrderList({
     setSaveResult(null);
 
     try {
-      // The draft is excluded, so the reported count is real pairings only.
+      // The draft is excluded, so the reported count is real entries only.
       const result = await saveOrders(savableRows);
 
       if (saveRequestRef.current !== requestId) {
@@ -383,7 +390,7 @@ export default function OrderList({
       }
 
       setSaveResult(result);
-      announce(`Saved ${pairingCount(result.savedCount)}.`);
+      announce(`Saved ${entryCount(result.savedCount)}.`);
     } catch (caughtError) {
       console.error('Save failed:', caughtError);
 
@@ -499,7 +506,8 @@ export default function OrderList({
                 canDelete={rows.length > 1 && row.id !== trailingDraftId}
                 isDraft={row.id === trailingDraftId}
                 isLast={index === displayRows.length - 1}
-                hasLoadError={hasLoadError}
+                hasReadersLoadError={hasReadersLoadError}
+                hasBooksLoadError={hasBooksLoadError}
                 focusRequestId={
                   focusRequest?.value === row.id ? focusRequest.id : null
                 }
@@ -530,7 +538,7 @@ export default function OrderList({
         )}
         {saveResult?.status === 'success' && (
           <p className="mb-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-            Saved {pairingCount(saveResult.savedCount)}.
+            Saved {entryCount(saveResult.savedCount)}.
           </p>
         )}
 

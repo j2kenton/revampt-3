@@ -22,7 +22,7 @@ export type SortField = 'readerId' | 'bookId';
  * The trailing draft is pinned: when the last row in store order is
  * incomplete (missing a reader or a book), it is split off, only the
  * preceding rows are sorted, and it is re-appended at the displayed end —
- * the empty row where the next pairing goes should never sort into the
+ * the empty row where the next entry goes should never sort into the
  * middle of the list. At the row ceiling the last row is complete, so
  * nothing is pinned and every row sorts.
  *

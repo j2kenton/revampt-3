@@ -31,6 +31,8 @@ const completeRow = (n: number): OrderRow => ({
 const catalogFor = (rows: readonly OrderRow[]) => ({
   readers: rows.map((row) => ({ id: row.readerId ?? '', label: 'Reader' })),
   books: rows.map((row) => ({ id: row.bookId ?? '', label: 'Book' })),
+  hasReadersLoadError: false,
+  hasBooksLoadError: false,
   hasLoadError: false,
 });
 
@@ -120,6 +122,8 @@ describe('saveOrders', () => {
       getLibraryCatalogMock.mockResolvedValue({
         readers: [],
         books: [],
+        hasReadersLoadError: true,
+        hasBooksLoadError: true,
         hasLoadError: true,
       });
 
