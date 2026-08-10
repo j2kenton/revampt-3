@@ -58,8 +58,8 @@ export default function LabeledSelect({
         }
         className={
           compact
-            ? 'h-7 w-auto cursor-pointer rounded-sm border border-ink/20 bg-parchment pl-2 pr-[10px] text-xs text-ink shadow-sm focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 focus:ring-offset-parchment disabled:cursor-not-allowed disabled:bg-parchment-dim disabled:text-ink/40'
-            : 'h-10 w-full cursor-pointer rounded-sm border border-ink/20 bg-parchment px-3 text-sm text-ink shadow-sm focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 focus:ring-offset-parchment disabled:cursor-not-allowed disabled:bg-parchment-dim disabled:text-ink/40'
+            ? 'select-chevron-compact h-7 w-auto cursor-pointer rounded-sm border border-ink/20 bg-parchment pl-2 pr-6 text-xs text-ink shadow-sm focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 focus:ring-offset-parchment disabled:cursor-not-allowed disabled:bg-parchment-dim disabled:text-ink/40'
+            : 'select-chevron h-10 w-full cursor-pointer rounded-sm border border-ink/20 bg-parchment pl-3 pr-8 text-sm text-ink shadow-sm focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2 focus:ring-offset-parchment disabled:cursor-not-allowed disabled:bg-parchment-dim disabled:text-ink/40'
         }
       >
         <option value="">{placeholder}</option>
