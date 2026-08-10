@@ -5,8 +5,14 @@ import {
   Reducer,
   AnyAction,
 } from 'redux';
-import { persistStore, persistReducer, Persistor } from 'redux-persist';
+import {
+  persistStore,
+  persistReducer,
+  Persistor,
+  type PersistConfig,
+} from 'redux-persist';
 import storage from 'redux-persist/lib/storage'; // defaults to localStorage for web
+import { ordersPersistTransform } from './features/orders/persistence';
 import { rootReducer, RootState } from './rootReducer';
 
 // Extend Window interface for Redux DevTools
@@ -16,13 +22,25 @@ declare global {
   }
 }
 
-// Redux Persist configuration
-const persistConfig = {
+/**
+ * Redux Persist configuration, as a factory so tests can run the identical
+ * pipeline (whitelist + transforms) over an in-memory storage stub.
+ *
+ * `orders` stays whitelisted, but its transform serializes only the
+ * Save-committed `savedRows` snapshot — in-progress edits never reach
+ * storage, so the Save button is the single commit point.
+ */
+export const createPersistConfig = (
+  storageEngine: PersistConfig<RootState>['storage'],
+): PersistConfig<RootState> => ({
   key: 'root',
-  storage,
+  storage: storageEngine,
   whitelist: ['counter', 'auth', 'orders'], // Specify which reducers to persist
   // blacklist: [], // Specify which reducers NOT to persist
-};
+  transforms: [ordersPersistTransform],
+});
+
+const persistConfig = createPersistConfig(storage);
 
 /**
  * Wrap the root reducer with persistReducer.
@@ -65,6 +83,17 @@ export const store = initializeStore();
 export const persistor: Persistor = persistStore(store, {
   manualPersist: true,
 } as unknown as Parameters<typeof persistStore>[1]);
+
+/**
+ * Awaits redux-persist writing every staged change to storage.
+ *
+ * Safe to call before `persistor.persist()` has run (SSR, or tests over a
+ * plain store): FLUSH with no persistoid set up resolves immediately as a
+ * no-op instead of throwing.
+ */
+export const flushPersist = async (): Promise<void> => {
+  await persistor.flush();
+};
 
 /**
  * The state the server renders from, and therefore the snapshot React has to

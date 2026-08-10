@@ -7,6 +7,8 @@ import {
   SetReaderAction,
   SetBookAction,
   ResetRowsAction,
+  MarkSavedAction,
+  OrderRow,
 } from './types';
 
 // Action Creators
@@ -39,4 +41,11 @@ export const setBook = (rowId: string, bookId: string): SetBookAction => ({
 
 export const resetRows = (): ResetRowsAction => ({
   type: OrdersActionType.RESET_ROWS,
+});
+
+// Dispatched only after the save action reports success — this is what makes
+// the Save button the single point where the list becomes persistent.
+export const markSaved = (rows: OrderRow[]): MarkSavedAction => ({
+  type: OrdersActionType.MARK_SAVED,
+  payload: { rows },
 });

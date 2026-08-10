@@ -5,9 +5,23 @@
  * cross-row edits), so they are asserted here rather than through the DOM.
  */
 
-import { addRow, deleteRow, resetRows, setBook, setReader } from './actions';
+import { REHYDRATE } from 'redux-persist';
+
+import {
+  addRow,
+  deleteRow,
+  markSaved,
+  resetRows,
+  setBook,
+  setReader,
+} from './actions';
 import { ordersReducer } from './reducer';
-import { MAX_ORDER_ROWS, type OrdersAction, type OrdersState } from './types';
+import {
+  MAX_ORDER_ROWS,
+  type OrderRow,
+  type OrdersAction,
+  type OrdersState,
+} from './types';
 
 /** An action from some other slice, as the store would deliver it. */
 const FOREIGN_ACTION = { type: 'counter/increment' } as unknown as OrdersAction;
@@ -151,6 +165,87 @@ describe('ordersReducer', () => {
       expect(ordersReducer(dirty, resetRows()).rows).toEqual([
         { id: 'initial-row', readerId: null, bookId: null },
       ]);
+    });
+
+    it('clears the rows but keeps the saved snapshot', () => {
+      const saved: OrderRow[] = [{ id: 'a', readerId: 'r1', bookId: 'b1' }];
+      const dirty = ordersReducer(
+        ordersReducer(initial(), markSaved(saved)),
+        addRow(),
+      );
+
+      const next = ordersReducer(dirty, resetRows());
+
+      expect(next.rows).toEqual([
+        { id: 'initial-row', readerId: null, bookId: null },
+      ]);
+      // Clear all clears the screen; only Save may change what is persisted
+      expect(next.savedRows).toEqual(saved);
+    });
+  });
+
+  describe('markSaved', () => {
+    it('records the snapshot without touching the rows', () => {
+      const saved: OrderRow[] = [{ id: 'a', readerId: 'r1', bookId: 'b1' }];
+      const { state } = twoRows();
+
+      const next = ordersReducer(state, markSaved(saved));
+
+      expect(next.savedRows).toEqual(saved);
+      expect(next.rows).toBe(state.rows);
+    });
+  });
+
+  describe('rehydration (persist/REHYDRATE)', () => {
+    const rehydrate = (
+      payload?: { orders?: { savedRows?: unknown } },
+    ): OrdersAction => ({ type: REHYDRATE, payload });
+
+    it('starts with no saved snapshot', () => {
+      expect(initial().savedRows).toBeNull();
+    });
+
+    it('seeds both the rows and the snapshot from a valid saved list', () => {
+      const saved: OrderRow[] = [{ id: 'a', readerId: 'r1', bookId: 'b1' }];
+
+      const next = ordersReducer(
+        initial(),
+        rehydrate({ orders: { savedRows: saved } }),
+      );
+
+      expect(next).toEqual({ rows: saved, savedRows: saved });
+    });
+
+    it('leaves the rows unchanged for a legacy payload with no snapshot', () => {
+      const state = initial();
+
+      // The pre-Save-button storage shape: drafts under `rows`, no `savedRows`
+      const legacyOrders = {
+        rows: [{ id: 'a', readerId: 'r1', bookId: 'b1' }],
+      } as unknown as { savedRows?: unknown };
+
+      const next = ordersReducer(state, rehydrate({ orders: legacyOrders }));
+
+      expect(next.rows).toBe(state.rows);
+      expect(next.savedRows).toBeNull();
+      // A fresh reference, so autoMergeLevel1 treats the slice as
+      // reducer-managed and never hard-sets the stale inbound state over it
+      expect(next).not.toBe(state);
+    });
+
+    it('leaves the rows unchanged for an invalid snapshot', () => {
+      const { state, firstId } = twoRows();
+      const edited = ordersReducer(state, setReader(firstId, 'r1'));
+
+      const next = ordersReducer(
+        edited,
+        rehydrate({
+          orders: { savedRows: [{ id: 'a', readerId: 42, bookId: 'b1' }] },
+        }),
+      );
+
+      expect(next.rows).toBe(edited.rows);
+      expect(next.savedRows).toBeNull();
     });
   });
 });

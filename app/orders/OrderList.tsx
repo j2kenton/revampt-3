@@ -7,6 +7,7 @@ import type { SelectOption } from '@/lib/library/types';
 import {
   addRow,
   deleteRow,
+  markSaved,
   resetRows,
   setBook,
   setReader,
@@ -21,6 +22,7 @@ import {
   useAppSelector,
   useIsStoreReady,
 } from '@/lib/redux/hooks';
+import { flushPersist } from '@/lib/redux/store';
 
 import { saveOrders, type SaveOrdersResult } from './actions';
 import LabeledSelect from './LabeledSelect';
@@ -89,10 +91,11 @@ const SORT_OPTIONS: SelectOption[] = [
  * The interactive half of the Books Borrowed screen: the rows plus the sort
  * toolbar above them and the Clear all / Save bar pinned below them.
  *
- * Client component because the rows live in Redux (persisted to localStorage,
- * so a list survives closing the tab) and because adding/removing a row has
- * focus and announcement side effects. The catalog itself arrives as props —
- * it was already fetched on the server.
+ * Client component because the rows live in Redux and because adding/removing
+ * a row has focus and announcement side effects. Only the *saved* list — the
+ * snapshot Save list commits — is persisted to localStorage, so a saved list
+ * survives closing the tab while in-progress edits do not. The catalog itself
+ * arrives as props — it was already fetched on the server.
  *
  * There is no add button: the list keeps a trailing blank draft row, and an
  * effect appends a fresh one the moment the last row gains both a reader and
@@ -364,10 +367,25 @@ export default function OrderList({
         return; // The list changed while saving; this answer is about a stale list.
       }
 
-      setSaveResult(result);
-      if (result.status === 'success') {
-        announce(`Saved ${pairingCount(result.savedCount)}.`);
+      if (result.status !== 'success') {
+        setSaveResult(result);
+        return;
       }
+
+      // The Save click is the only path that writes the persisted snapshot.
+      // Flush before showing or announcing the confirmation, so "Saved"
+      // means the list survives a reload that happens immediately after.
+      dispatch(markSaved(savableRows));
+      await flushPersist().catch(() => {});
+
+      // The list may have changed while the flush was in flight; confirming
+      // it now would describe a list that no longer exists.
+      if (saveRequestRef.current !== requestId) {
+        return;
+      }
+
+      setSaveResult(result);
+      announce(`Saved ${pairingCount(result.savedCount)}.`);
     } catch (caughtError) {
       console.error('Save failed:', caughtError);
 
@@ -404,80 +422,86 @@ export default function OrderList({
         </p>
       )}
 
-      {/* Column headers with their sort dropdowns, hidden below `sm` where
-          rows stack and there are no columns to head. A sibling of the list,
-          not an <li>, so it never counts as an "Order rows" entry. The grid
-          template must stay identical to the row grid in OrderRow.tsx or the
-          columns drift. */}
-      <div className="hidden gap-4 rounded-t-lg border border-slate-200 bg-white p-4 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <span aria-hidden="true" />
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-sm font-medium text-slate-700">
-            Reader name
-          </span>
-          <LabeledSelect
-            id="sort-by-reader"
-            label="Sort by reader name"
-            placeholder="–"
-            value={
-              sort.field === 'reader' && sort.direction !== 'none'
-                ? sort.direction
-                : ''
-            }
-            options={SORT_OPTIONS}
-            disabled={false}
-            labelClassName="sr-only"
-            compact
-            onChange={(value) => handleSortChange('reader', value)}
-          />
+      {/* One wrapper, one gap value: its `gap-3` spaces header → row 1 and the
+          list's own `gap-3` spaces row → row, so the two must stay equal or
+          the spacing above the first row drifts from the spacing between
+          rows. */}
+      <div className="mb-6 flex flex-col gap-3">
+        {/* Column headers with their sort dropdowns, hidden below `sm` where
+            rows stack and there are no columns to head. A sibling of the list,
+            not an <li>, so it never counts as an "Order rows" entry. The grid
+            template must stay identical to the row grid in OrderRow.tsx or the
+            columns drift. */}
+        <div className="hidden gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <span aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-sm font-medium text-slate-700">
+              Reader name
+            </span>
+            <LabeledSelect
+              id="sort-by-reader"
+              label="Sort by reader name"
+              placeholder="–"
+              value={
+                sort.field === 'reader' && sort.direction !== 'none'
+                  ? sort.direction
+                  : ''
+              }
+              options={SORT_OPTIONS}
+              disabled={false}
+              labelClassName="sr-only"
+              compact
+              onChange={(value) => handleSortChange('reader', value)}
+            />
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-sm font-medium text-slate-700">
+              Book (Title, Authors)
+            </span>
+            <LabeledSelect
+              id="sort-by-book"
+              label="Sort by book title"
+              placeholder="–"
+              value={
+                sort.field === 'book' && sort.direction !== 'none'
+                  ? sort.direction
+                  : ''
+              }
+              options={SORT_OPTIONS}
+              disabled={false}
+              labelClassName="sr-only"
+              compact
+              onChange={(value) => handleSortChange('book', value)}
+            />
+          </div>
+          <div aria-hidden="true" className="w-10" />
         </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-sm font-medium text-slate-700">
-            Book (Title, Authors)
-          </span>
-          <LabeledSelect
-            id="sort-by-book"
-            label="Sort by book title"
-            placeholder="–"
-            value={
-              sort.field === 'book' && sort.direction !== 'none'
-                ? sort.direction
-                : ''
-            }
-            options={SORT_OPTIONS}
-            disabled={false}
-            labelClassName="sr-only"
-            compact
-            onChange={(value) => handleSortChange('book', value)}
-          />
-        </div>
-        <div aria-hidden="true" className="w-10" />
-      </div>
 
-      <ul
-        aria-label="Order rows"
-        aria-busy={!isStoreReady}
-        className="mb-6 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white sm:rounded-t-none sm:border-t-0"
-      >
-        {displayRows.map((row, index) => (
-          <OrderRow
-            key={row.id}
-            row={row}
-            position={index + 1}
-            readers={readers}
-            books={books}
-            canDelete={rows.length > 1 && row.id !== trailingDraftId}
-            isDraft={row.id === trailingDraftId}
-            hasLoadError={hasLoadError}
-            focusRequestId={
-              focusRequest?.value === row.id ? focusRequest.id : null
-            }
-            onReaderChange={handleReaderChange}
-            onBookChange={handleBookChange}
-            onDelete={handleDelete}
-          />
-        ))}
-      </ul>
+        <ul
+          aria-label="Order rows"
+          aria-busy={!isStoreReady}
+          className="flex flex-col gap-3"
+        >
+          {displayRows.map((row, index) => (
+            <OrderRow
+              key={row.id}
+              row={row}
+              position={index + 1}
+              readers={readers}
+              books={books}
+              canDelete={rows.length > 1 && row.id !== trailingDraftId}
+              isDraft={row.id === trailingDraftId}
+              hasLoadError={hasLoadError}
+              focusRequestId={
+                focusRequest?.value === row.id ? focusRequest.id : null
+              }
+              onReaderChange={handleReaderChange}
+              onBookChange={handleBookChange}
+              onDelete={handleDelete}
+            />
+          ))}
+        </ul>
+      </div>
 
       {/* Pinned to the viewport bottom: `mt-auto` pushes it down when the
           list is short (the page shell is a min-h-dvh flex column), and

@@ -6,7 +6,7 @@
  * save action is mocked, so no test leaves the component.
  */
 
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { legacy_createStore as createStore, type Store } from 'redux';
@@ -23,6 +23,8 @@ import { rootReducer } from '@/lib/redux/rootReducer';
 import { StoreReadyContext } from '@/lib/redux/StoreReadyContext';
 import type { SelectOption } from '@/lib/library/types';
 
+import { flushPersist } from '@/lib/redux/store';
+
 import { saveOrders, type SaveOrdersResult } from './actions';
 import OrderList from './OrderList';
 
@@ -30,7 +32,17 @@ jest.mock('./actions', () => ({
   saveOrders: jest.fn(),
 }));
 
+// The component only needs `flushPersist` from the store module; mocking the
+// whole module keeps the real persistor (and its localStorage writes) out of
+// these tests entirely.
+jest.mock('@/lib/redux/store', () => ({
+  flushPersist: jest.fn(),
+}));
+
 const saveOrdersMock = saveOrders as jest.MockedFunction<typeof saveOrders>;
+const flushPersistMock = flushPersist as jest.MockedFunction<
+  typeof flushPersist
+>;
 
 const readers: SelectOption[] = [
   { id: 'r1', label: 'Ada Lovelace' },
@@ -105,6 +117,8 @@ async function completeFirstRow(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   saveOrdersMock.mockReset();
+  flushPersistMock.mockReset();
+  flushPersistMock.mockResolvedValue(undefined);
 });
 
 describe('OrderList', () => {
@@ -729,6 +743,127 @@ describe('OrderList', () => {
         screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
       ).not.toBeInTheDocument();
       expect(readerSelects()[0]).toHaveValue('');
+    });
+
+    it('commits the saved rows to the store and flushes them on success', async () => {
+      saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 1 });
+      const user = userEvent.setup();
+      const store = renderList();
+
+      await completeFirstRow(user);
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+      await screen.findByText(/saved 1 pairing\./i, VISIBLE_ONLY);
+
+      // The snapshot is exactly the rows sent to the server — no draft
+      expect(store.getState().orders.savedRows).toEqual([
+        { id: 'initial-row', readerId: 'r1', bookId: 'b1' },
+      ]);
+      expect(flushPersistMock).toHaveBeenCalled();
+    });
+
+    it('flushes the snapshot to storage before confirming the save', async () => {
+      saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 1 });
+      let resolveFlush!: () => void;
+      flushPersistMock.mockReturnValue(
+        new Promise<void>((resolve) => {
+          resolveFlush = resolve;
+        }),
+      );
+      const user = userEvent.setup();
+      const store = renderList();
+
+      await completeFirstRow(user);
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+
+      // The snapshot is committed and being written…
+      await waitFor(() => expect(flushPersistMock).toHaveBeenCalled());
+      expect(store.getState().orders.savedRows).toEqual([
+        { id: 'initial-row', readerId: 'r1', bookId: 'b1' },
+      ]);
+      // …but no confirmation — visible or announced — until the write has
+      // finished, so "Saved" always means the list survives an immediate
+      // reload.
+      expect(
+        screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).not.toHaveTextContent(
+        /saved 1 pairing/i,
+      );
+
+      await act(async () => {
+        resolveFlush();
+      });
+
+      expect(
+        screen.getByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/saved 1 pairing/i);
+    });
+
+    it('drops the confirmation entirely when the list changes during the flush', async () => {
+      saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 1 });
+      let resolveFlush!: () => void;
+      flushPersistMock.mockReturnValue(
+        new Promise<void>((resolve) => {
+          resolveFlush = resolve;
+        }),
+      );
+      const user = userEvent.setup();
+      renderList();
+
+      await completeFirstRow(user);
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+      await waitFor(() => expect(flushPersistMock).toHaveBeenCalled());
+
+      // The user edits while the snapshot write is still draining
+      await user.selectOptions(bookSelects()[0], 'b2');
+
+      await act(async () => {
+        resolveFlush();
+      });
+
+      // Confirming would describe the pre-edit list, which no longer exists
+      expect(
+        screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).not.toHaveTextContent(
+        /saved 1 pairing/i,
+      );
+    });
+
+    it('leaves the snapshot alone and never flushes when the save is declined', async () => {
+      saveOrdersMock.mockResolvedValue({
+        status: 'error',
+        message:
+          'Some rows point at a reader or book that is no longer available. Please choose again.',
+      });
+      const user = userEvent.setup();
+      const store = renderList();
+
+      await completeFirstRow(user);
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+      await screen.findByRole('alert');
+
+      expect(store.getState().orders.savedRows).toBeNull();
+      expect(flushPersistMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves the snapshot alone and never flushes when the save itself fails', async () => {
+      const consoleErrorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      saveOrdersMock.mockRejectedValue(new Error('offline'));
+      const user = userEvent.setup();
+      const store = renderList();
+
+      await completeFirstRow(user);
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+      await screen.findByRole('alert');
+
+      expect(store.getState().orders.savedRows).toBeNull();
+      expect(flushPersistMock).not.toHaveBeenCalled();
+
+      consoleErrorSpy.mockRestore();
     });
 
     it('shows the server-side rejection message when the action declines', async () => {

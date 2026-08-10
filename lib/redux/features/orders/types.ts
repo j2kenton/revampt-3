@@ -1,3 +1,5 @@
+import { REHYDRATE } from 'redux-persist';
+
 // Action Type Enum
 export enum OrdersActionType {
   ADD_ROW = 'orders/addRow',
@@ -5,6 +7,7 @@ export enum OrdersActionType {
   SET_READER = 'orders/setReader',
   SET_BOOK = 'orders/setBook',
   RESET_ROWS = 'orders/resetRows',
+  MARK_SAVED = 'orders/markSaved',
 }
 
 /**
@@ -24,6 +27,11 @@ export interface OrderRow {
 // State Type
 export interface OrdersState {
   rows: OrderRow[];
+  /**
+   * The last list committed by the Save button — the only orders data that is
+   * ever persisted. Null until the first successful save.
+   */
+  savedRows: OrderRow[] | null;
 }
 
 // Action Types
@@ -51,10 +59,28 @@ export type ResetRowsAction = {
   type: OrdersActionType.RESET_ROWS;
 };
 
+export type MarkSavedAction = {
+  type: OrdersActionType.MARK_SAVED;
+  payload: { rows: OrderRow[] };
+};
+
+/**
+ * redux-persist's REHYDRATE as this slice sees it: the payload is the whole
+ * inbound root state (already run through the outbound persist transform), so
+ * only the orders fragment is named — and typed `unknown`, because storage
+ * contents are untrusted until sanitized.
+ */
+export type OrdersRehydrateAction = {
+  type: typeof REHYDRATE;
+  payload?: { orders?: { savedRows?: unknown } };
+};
+
 // Union of all orders actions
 export type OrdersAction =
   | AddRowAction
   | DeleteRowAction
   | SetReaderAction
   | SetBookAction
-  | ResetRowsAction;
+  | ResetRowsAction
+  | MarkSavedAction
+  | OrdersRehydrateAction;

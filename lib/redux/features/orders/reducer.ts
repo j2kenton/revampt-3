@@ -1,3 +1,6 @@
+import { REHYDRATE } from 'redux-persist';
+
+import { sanitizeSavedRows } from './persistence';
 import {
   MAX_ORDER_ROWS,
   OrderRow,
@@ -23,6 +26,7 @@ export const INITIAL_ROW_ID = 'initial-row';
 // Initial State: exactly one empty row — the screen never starts empty
 const initialState: OrdersState = {
   rows: [emptyRow(INITIAL_ROW_ID)],
+  savedRows: null,
 };
 
 /**
@@ -87,7 +91,25 @@ export const ordersReducer = (
         bookId: action.payload.bookId,
       });
     case OrdersActionType.RESET_ROWS:
-      return initialState;
+      // Clear all clears the *screen*, not the persisted snapshot: no dispatch
+      // path may change what is in storage without a Save click.
+      return { ...initialState, savedRows: state.savedRows };
+    case OrdersActionType.MARK_SAVED:
+      return { ...state, savedRows: action.payload.rows };
+    case REHYDRATE: {
+      // redux-persist's autoMergeLevel1 hard-sets any persisted slice the
+      // reducer left untouched during REHYDRATE. Returning a fresh reference
+      // on every branch marks this slice as reducer-managed, so stale or
+      // legacy inbound `orders` state (old auto-saved drafts, corrupted
+      // snapshots) can never be hard-set over the running state.
+      const savedRows = sanitizeSavedRows(action.payload?.orders?.savedRows);
+
+      if (savedRows && savedRows.length > 0) {
+        return { rows: savedRows, savedRows };
+      }
+
+      return { ...state };
+    }
     default:
       return state;
   }

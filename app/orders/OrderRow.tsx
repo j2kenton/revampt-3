@@ -96,7 +96,9 @@ export default function OrderRow({
   };
 
   return (
-    <li className="bg-white p-4">
+    // Each row is its own card — the list around it draws no shared border or
+    // divider, only the flex gap that matches the header → first-row gap.
+    <li className="rounded-lg border border-slate-200 bg-white p-4">
       <fieldset>
         <legend className="sr-only">Row {position}</legend>
 
