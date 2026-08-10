@@ -13,6 +13,8 @@ interface LabeledSelectProps {
   disabled: boolean;
   /** Restyles or visually hides the label — the sort dropdowns use `sr-only`. */
   labelClassName?: string;
+  /** Shrinks the control to sit inline next to a column heading — the sort dropdowns use this. */
+  compact?: boolean;
   ref?: Ref<HTMLSelectElement>;
   onChange: (value: string) => void;
 }
@@ -31,11 +33,18 @@ export default function LabeledSelect({
   options,
   disabled,
   labelClassName = 'text-slate-700',
+  compact = false,
   ref,
   onChange,
 }: LabeledSelectProps) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div
+      className={
+        compact
+          ? 'inline-flex min-w-0 items-center'
+          : 'flex min-w-0 flex-col gap-1.5'
+      }
+    >
       <label htmlFor={id} className={`text-sm font-medium ${labelClassName}`}>
         {label}
       </label>
@@ -47,7 +56,11 @@ export default function LabeledSelect({
         onChange={(event: ChangeEvent<HTMLSelectElement>) =>
           onChange(event.target.value)
         }
-        className="h-10 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+        className={
+          compact
+            ? 'h-7 w-auto cursor-pointer rounded-md border border-slate-300 bg-white pl-2 pr-[10px] text-xs text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
+            : 'h-10 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
+        }
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (

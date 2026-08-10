@@ -411,14 +411,14 @@ export default function OrderList({
           columns drift. */}
       <div className="hidden gap-4 rounded-t-lg border border-slate-200 bg-white p-4 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <span aria-hidden="true" />
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           <span className="text-sm font-medium text-slate-700">
             Reader name
           </span>
           <LabeledSelect
             id="sort-by-reader"
             label="Sort by reader name"
-            placeholder="Unsorted"
+            placeholder="–"
             value={
               sort.field === 'reader' && sort.direction !== 'none'
                 ? sort.direction
@@ -427,15 +427,18 @@ export default function OrderList({
             options={SORT_OPTIONS}
             disabled={false}
             labelClassName="sr-only"
+            compact
             onChange={(value) => handleSortChange('reader', value)}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-sm font-medium text-slate-700">Book title</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-sm font-medium text-slate-700">
+            Book (Title, Authors)
+          </span>
           <LabeledSelect
             id="sort-by-book"
             label="Sort by book title"
-            placeholder="Unsorted"
+            placeholder="–"
             value={
               sort.field === 'book' && sort.direction !== 'none'
                 ? sort.direction
@@ -444,6 +447,7 @@ export default function OrderList({
             options={SORT_OPTIONS}
             disabled={false}
             labelClassName="sr-only"
+            compact
             onChange={(value) => handleSortChange('book', value)}
           />
         </div>
