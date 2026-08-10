@@ -47,7 +47,11 @@ afterEach(() => {
 
 /** Both endpoints are requested in parallel, so route by URL, not call order. */
 function respondWith(
-  handler: (url: string) => { ok: boolean; status: number; json: () => Promise<unknown> },
+  handler: (url: string) => {
+    ok: boolean;
+    status: number;
+    json: () => Promise<unknown>;
+  },
 ) {
   fetchMock.mockImplementation((url: string) => Promise.resolve(handler(url)));
 }

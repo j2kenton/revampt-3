@@ -56,8 +56,37 @@ export const initializeStore = () =>
 // Create and export the store instance
 export const store = initializeStore();
 
-// Create and export the persistor
-export const persistor: Persistor = persistStore(store);
+// Create and export the persistor.
+// `manualPersist` defers rehydration until ReduxProvider calls
+// `persistor.persist()` after mount: the server render and the first client
+// render must both see initial state, or hydration would mismatch whenever
+// localStorage holds a previous session. The option exists at runtime but is
+// missing from redux-persist v6's bundled types, hence the cast.
+export const persistor: Persistor = persistStore(store, {
+  manualPersist: true,
+} as unknown as Parameters<typeof persistStore>[1]);
+
+/**
+ * The state the server renders from, and therefore the snapshot React has to
+ * hydrate against.
+ *
+ * Passed to `<Provider serverState>`: without it, react-redux uses the *live*
+ * store as its server snapshot, so a rehydration landing before a Suspense
+ * boundary hydrates would make the client render diverge from the delivered
+ * HTML. With it, the hydration pass always reads initial state and the real
+ * state arrives on the render straight after.
+ */
+// No slice handles this action, so every reducer falls through to its initial
+// state. The cast is needed because combineReducers narrows the action type to
+// the union of the slices' own actions.
+const INITIAL_SNAPSHOT_ACTION = {
+  type: '@@root/INITIAL_SNAPSHOT',
+} as unknown as Parameters<typeof rootReducer>[1];
+
+export const initialRootState: RootState = rootReducer(
+  undefined,
+  INITIAL_SNAPSHOT_ACTION,
+);
 
 // Export types for TypeScript
 export type AppDispatch = typeof store.dispatch;

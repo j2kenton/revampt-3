@@ -7,6 +7,13 @@ export enum OrdersActionType {
   RESET_ROWS = 'orders/resetRows',
 }
 
+/**
+ * Upper bound on rows in one list — this is a hand-built list, not a bulk
+ * import. Enforced in the reducer so no dispatch path can exceed it, and
+ * re-checked by the save action, whose payload is client-controlled.
+ */
+export const MAX_ORDER_ROWS = 100;
+
 // A single order row: one reader paired with one book
 export interface OrderRow {
   id: string;

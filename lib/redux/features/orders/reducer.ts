@@ -1,4 +1,10 @@
-import { OrderRow, OrdersState, OrdersAction, OrdersActionType } from './types';
+import {
+  MAX_ORDER_ROWS,
+  OrderRow,
+  OrdersState,
+  OrdersAction,
+  OrdersActionType,
+} from './types';
 
 /** Fields a row can be edited through — `id` is assigned once and never moves. */
 type OrderRowPatch = Partial<Omit<OrderRow, 'id'>>;
@@ -10,8 +16,9 @@ const emptyRow = (id: string): OrderRow => ({
 });
 
 // Fixed literal id so initialState is identical on server and client
-// (a random id here would cause a hydration mismatch).
-const INITIAL_ROW_ID = 'initial-row';
+// (a random id here would cause a hydration mismatch). Exported so the UI can
+// target the surviving row (e.g. to move focus after a reset).
+export const INITIAL_ROW_ID = 'initial-row';
 
 // Initial State: exactly one empty row — the screen never starts empty
 const initialState: OrdersState = {
@@ -46,6 +53,12 @@ export const ordersReducer = (
 ): OrdersState => {
   switch (action.type) {
     case OrdersActionType.ADD_ROW:
+      // Ceiling rule, mirroring the never-empty rule below: enforced in state
+      // so the save contract can't be exceeded through any dispatch path.
+      if (state.rows.length >= MAX_ORDER_ROWS) {
+        return state;
+      }
+
       return {
         ...state,
         rows: [...state.rows, emptyRow(action.payload.rowId)],

@@ -6,7 +6,7 @@
  */
 
 import type { ComponentProps } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
@@ -44,7 +44,7 @@ function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
     onDelete: jest.fn(),
   } satisfies Handlers;
 
-  render(
+  const markup = (overrides: Partial<ComponentProps<typeof OrderRow>>) => (
     <ul>
       <OrderRow
         row={emptyRow}
@@ -53,15 +53,22 @@ function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
         books={books}
         isLast
         canDelete={false}
+        canAdd
         hasLoadError={false}
-        shouldFocus={false}
+        focusRequestId={null}
         {...handlers}
-        {...props}
+        {...overrides}
       />
-    </ul>,
+    </ul>
   );
 
-  return handlers;
+  const view: RenderResult = render(markup(props));
+
+  return {
+    ...handlers,
+    rerenderWith: (overrides: Partial<ComponentProps<typeof OrderRow>>) =>
+      view.rerender(markup({ ...props, ...overrides })),
+  };
 }
 
 describe('OrderRow', () => {
@@ -127,6 +134,27 @@ describe('OrderRow', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
+  describe('when the list is at its row ceiling', () => {
+    it('marks add as unavailable but keeps it reachable and explained', () => {
+      renderRow({ canAdd: false });
+
+      const addButton = screen.getByRole('button', { name: /add row/i });
+
+      expect(addButton).toHaveAttribute('aria-disabled', 'true');
+      expect(addButton).toBeEnabled();
+      expect(addButton).toHaveAccessibleDescription(/at most 100 rows/i);
+    });
+
+    it('ignores the click', async () => {
+      const user = userEvent.setup();
+      const { onAdd } = renderRow({ canAdd: false });
+
+      await user.click(screen.getByRole('button', { name: /add row/i }));
+
+      expect(onAdd).not.toHaveBeenCalled();
+    });
+  });
+
   it('deletes the row when deletion is allowed', async () => {
     const user = userEvent.setup();
     const { onDelete } = renderRow({ canDelete: true });
@@ -146,9 +174,7 @@ describe('OrderRow', () => {
       // aria-disabled, not disabled: a keyboard user can still reach the
       // control and hear why it does nothing.
       expect(deleteButton).toBeEnabled();
-      expect(deleteButton).toHaveAccessibleDescription(
-        /at least one row/i,
-      );
+      expect(deleteButton).toHaveAccessibleDescription(/at least one row/i);
     });
 
     it('ignores the click', async () => {
@@ -186,7 +212,20 @@ describe('OrderRow', () => {
   });
 
   it('takes focus when the list asks it to', () => {
-    renderRow({ shouldFocus: true });
+    renderRow({ focusRequestId: 1 });
+
+    expect(screen.getByRole('combobox', { name: /reader/i })).toHaveFocus();
+  });
+
+  it('takes focus again on a repeat request', async () => {
+    const user = userEvent.setup();
+    const { rerenderWith } = renderRow({ focusRequestId: 1 });
+
+    // Something else steals focus between the two requests
+    await user.click(screen.getByRole('combobox', { name: /book/i }));
+    expect(screen.getByRole('combobox', { name: /reader/i })).not.toHaveFocus();
+
+    rerenderWith({ focusRequestId: 2 });
 
     expect(screen.getByRole('combobox', { name: /reader/i })).toHaveFocus();
   });

@@ -42,21 +42,73 @@ export const persistor = persistStore(store);
 
 ### Provider Setup (lib/redux/ReduxProvider.tsx)
 
+This project does **not** use PersistGate (see the PersistGate section below
+for why). The store is created with `persistStore(store, { manualPersist:
+true })` and rehydration starts after mount:
+
 ```typescript
+'use client';
+
+import { useEffect, useState } from 'react';
 import { Provider } from 'react-redux';
-import { PersistGate } from 'redux-persist/integration/react';
-import { store, persistor } from './store';
+import { initialRootState, persistor, store } from './store';
+import { StoreReadyContext } from './StoreReadyContext';
 
 export function ReduxProvider({ children }: ReduxProviderProps) {
+  const [isStoreReady, setIsStoreReady] = useState(false);
+
+  useEffect(() => {
+    const markReadyWhenBootstrapped = () => {
+      if (persistor.getState().bootstrapped) setIsStoreReady(true);
+    };
+
+    // Subscribe first, so storage that resolves immediately can't be missed.
+    const unsubscribe = persistor.subscribe(markReadyWhenBootstrapped);
+    persistor.persist(); // deferred by `manualPersist` in store.ts
+    markReadyWhenBootstrapped();
+
+    return unsubscribe;
+  }, []);
+
   return (
-    <Provider store={store}>
-      <PersistGate loading={null} persistor={persistor}>
+    <StoreReadyContext.Provider value={isStoreReady}>
+      <Provider store={store} serverState={initialRootState}>
         {children}
-      </PersistGate>
-    </Provider>
+      </Provider>
+    </StoreReadyContext.Provider>
   );
 }
 ```
+
+Two pieces make that safe, and both matter:
+
+**`serverState`** pins React's hydration snapshot to initial state. Without
+it, react-redux uses the _live_ store as its server snapshot, so a rehydration
+that lands while a Suspense boundary is still hydrating makes the client
+render diverge from the delivered HTML.
+
+**`StoreReadyContext`** reports whether the store holds the user's real state.
+Between mount and REHYDRATE the UI is interactive but still showing initial
+state, and an edit made in that window is silently discarded —
+`autoMergeLevel1` only skips a slice that the REHYDRATE action _itself_
+changed, so the inbound persisted slice hard-overwrites it. Components that
+write to a persisted slice guard on `useIsStoreReady()`:
+
+```typescript
+const isStoreReady = useIsStoreReady();
+
+const handleAdd = () => {
+  if (!isStoreReady) return; // REHYDRATE would overwrite this
+  dispatch(addRow());
+};
+```
+
+Note the readiness flag is a **context**, not something read from store state.
+With `manualPersist`, `persistReducer` passes straight through to the base
+reducer until PERSIST is dispatched (`if (!_persist) return baseReducer(state,
+action)`), so the store carries no rehydration metadata at all during the
+window that most needs guarding — absence of metadata is not evidence of
+readiness.
 
 ## Configuration Options
 
@@ -211,6 +263,17 @@ localStorage.clear();
 ```
 
 ## PersistGate
+
+> **Not used in this project.** PersistGate renders its `loading` fallback
+> until the client rehydrates — under the Next.js App Router that blanks the
+> server-rendered HTML of every route. This project instead defers
+> `persistor.persist()` to a post-mount effect (see Provider Setup above), so
+> server and first-client render agree on initial state and persisted state
+> pops in right after hydration. What PersistGate bought — no interaction
+> against provisional state — is covered instead by `serverState` and
+> `useIsStoreReady()`, without withholding the markup. The trade-off is a
+> brief flash of initial state on routes with persisted data. The reference
+> below is kept for the classic SPA pattern.
 
 PersistGate delays rendering until state is rehydrated.
 

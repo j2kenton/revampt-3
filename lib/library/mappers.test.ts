@@ -34,9 +34,9 @@ describe('formatReaderLabel', () => {
   });
 
   it('collapses the gap left by a missing name part', () => {
-    expect(formatReaderLabel({ id: '1', name: { first: '', last: 'Turing' } })).toBe(
-      'Turing',
-    );
+    expect(
+      formatReaderLabel({ id: '1', name: { first: '', last: 'Turing' } }),
+    ).toBe('Turing');
   });
 });
 
@@ -96,9 +96,9 @@ describe('toReaderOptions', () => {
   });
 
   it('skips records with no usable name', () => {
-    expect(toReaderOptions([reader({ name: { first: ' ', last: '' } })])).toEqual(
-      [],
-    );
+    expect(
+      toReaderOptions([reader({ name: { first: ' ', last: '' } })]),
+    ).toEqual([]);
   });
 
   it('drops duplicate ids so React keys stay unique', () => {
@@ -119,9 +119,9 @@ describe('toBookOptions', () => {
   });
 
   it('labels a book with no authors as Unknown', () => {
-    expect(
-      toBookOptions([book({ volumeInfo: { title: 'Beowulf' } })]),
-    ).toEqual([{ id: 'b1', label: 'Beowulf, Unknown' }]);
+    expect(toBookOptions([book({ volumeInfo: { title: 'Beowulf' } })])).toEqual(
+      [{ id: 'b1', label: 'Beowulf, Unknown' }],
+    );
   });
 
   it('labels a book with an empty author array as Unknown', () => {

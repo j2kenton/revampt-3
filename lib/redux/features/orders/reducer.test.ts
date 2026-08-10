@@ -5,15 +5,9 @@
  * cross-row edits), so they are asserted here rather than through the DOM.
  */
 
-import {
-  addRow,
-  deleteRow,
-  resetRows,
-  setBook,
-  setReader,
-} from './actions';
+import { addRow, deleteRow, resetRows, setBook, setReader } from './actions';
 import { ordersReducer } from './reducer';
-import type { OrdersAction, OrdersState } from './types';
+import { MAX_ORDER_ROWS, type OrdersAction, type OrdersState } from './types';
 
 /** An action from some other slice, as the store would deliver it. */
 const FOREIGN_ACTION = { type: 'counter/increment' } as unknown as OrdersAction;
@@ -64,6 +58,17 @@ describe('ordersReducer', () => {
       const withExtraRow = ordersReducer(withReader, addRow());
 
       expect(withExtraRow.rows[0].readerId).toBe('r1');
+    });
+
+    it('refuses to grow past the row ceiling', () => {
+      const full = Array.from({ length: MAX_ORDER_ROWS }).reduce<OrdersState>(
+        (state) => ordersReducer(state, addRow()),
+        initial(),
+      );
+
+      expect(full.rows).toHaveLength(MAX_ORDER_ROWS);
+      // Enforced in state, so no dispatch path can exceed the save contract
+      expect(ordersReducer(full, addRow())).toBe(full);
     });
   });
 

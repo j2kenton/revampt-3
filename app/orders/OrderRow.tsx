@@ -4,7 +4,10 @@ import { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { SelectOption } from '@/lib/library/types';
-import type { OrderRow as OrderRowState } from '@/lib/redux/features/orders/types';
+import {
+  MAX_ORDER_ROWS,
+  type OrderRow as OrderRowState,
+} from '@/lib/redux/features/orders/types';
 
 import LabeledSelect from './LabeledSelect';
 
@@ -16,10 +19,17 @@ interface OrderRowProps {
   books: SelectOption[];
   isLast: boolean;
   canDelete: boolean;
+  canAdd: boolean;
   /** The catalog request failed, so empty dropdowns are an error, not a result. */
   hasLoadError: boolean;
-  /** Set by the list when this row should receive focus after a change. */
-  shouldFocus: boolean;
+  /**
+   * Identifies the list's *latest* request for this row to take focus, or
+   * null when the request isn't for this row. A counter rather than a boolean
+   * because two consecutive resets ask for focus on the same row: an
+   * unchanged `true` would leave the effect's dependencies untouched, and the
+   * second reset would silently not move focus.
+   */
+  focusRequestId: number | null;
   onReaderChange: (rowId: string, readerId: string) => void;
   onBookChange: (rowId: string, bookId: string) => void;
   onAdd: () => void;
@@ -60,8 +70,9 @@ export default function OrderRow({
   books,
   isLast,
   canDelete,
+  canAdd,
   hasLoadError,
-  shouldFocus,
+  focusRequestId,
   onReaderChange,
   onBookChange,
   onAdd,
@@ -70,21 +81,29 @@ export default function OrderRow({
   const readerSelectRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
-    if (shouldFocus) {
+    if (focusRequestId !== null) {
       readerSelectRef.current?.focus();
     }
-  }, [shouldFocus]);
+  }, [focusRequestId]);
 
   const deleteHintId = `delete-hint-${row.id}`;
+  const addHintId = `add-hint-${row.id}`;
 
   // `aria-disabled` rather than `disabled`: a disabled button drops out of the
   // tab order silently, so a keyboard user can't discover why the action is
-  // unavailable. The reducer refuses the delete either way.
+  // unavailable. The reducer refuses these either way.
   const handleDelete = () => {
     if (!canDelete) {
       return;
     }
     onDelete(row.id);
+  };
+
+  const handleAdd = () => {
+    if (!canAdd) {
+      return;
+    }
+    onAdd();
   };
 
   return (
@@ -145,7 +164,10 @@ export default function OrderRow({
                 type="button"
                 size="icon"
                 aria-label="Add row"
-                onClick={onAdd}
+                aria-disabled={!canAdd}
+                aria-describedby={canAdd ? undefined : addHintId}
+                onClick={handleAdd}
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               >
                 <span aria-hidden="true">+</span>
               </Button>
@@ -156,6 +178,12 @@ export default function OrderRow({
         {!canDelete && (
           <p id={deleteHintId} className="sr-only">
             A list always keeps at least one row.
+          </p>
+        )}
+
+        {isLast && !canAdd && (
+          <p id={addHintId} className="sr-only">
+            A list can hold at most {MAX_ORDER_ROWS} rows.
           </p>
         )}
       </fieldset>
