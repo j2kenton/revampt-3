@@ -422,85 +422,96 @@ export default function OrderList({
         </p>
       )}
 
-      {/* One wrapper, one gap value: its `gap-3` spaces header → row 1 and the
-          list's own `gap-3` spaces row → row, so the two must stay equal or
-          the spacing above the first row drifts from the spacing between
-          rows. */}
-      <div className="mb-6 flex flex-col gap-3">
-        {/* Column headers with their sort dropdowns, hidden below `sm` where
-            rows stack and there are no columns to head. A sibling of the list,
-            not an <li>, so it never counts as an "Order rows" entry. The grid
-            template must stay identical to the row grid in OrderRow.tsx or the
-            columns drift. */}
-        <div className="hidden gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <span aria-hidden="true" />
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-sm font-medium text-slate-700">
-              Reader name
-            </span>
-            <LabeledSelect
-              id="sort-by-reader"
-              label="Sort by reader name"
-              placeholder="–"
-              value={
-                sort.field === 'reader' && sort.direction !== 'none'
-                  ? sort.direction
-                  : ''
-              }
-              options={SORT_OPTIONS}
-              disabled={false}
-              labelClassName="sr-only"
-              compact
-              onChange={(value) => handleSortChange('reader', value)}
-            />
+      {/* Padding, not margin, on this wrapper: margin here sat between flex
+          siblings and was collapsing with the page header's own margin
+          instead of adding to it. Padding always holds its space. `pt-7` is
+          half the page title → block gap (`pt-7` plus the title's own
+          `mb-2` ≈ half of the old `pt-16` + `mb-2`); `pb-16` keeps the
+          bottom gap unchanged. Note the bottom gap only becomes visible once
+          the list is tall enough to overflow — on a short list the
+          Save/Clear bar's own `mt-auto` (see below) absorbs the leftover
+          space first. */}
+      <div className="pt-7 pb-16">
+        {/* One bordered block, no gaps and no interior lines: the header and
+            every row butt up directly against each other as one continuous
+            white surface, bordered only on the outside. */}
+        <div className="flex flex-col border border-slate-200 bg-white">
+          {/* Column headers with their sort dropdowns, hidden below `sm`
+              where rows stack and there are no columns to head. A sibling of
+              the list, not an <li>, so it never counts as an "Order rows"
+              entry. The grid template must stay identical to the row grid in
+              OrderRow.tsx or the columns drift. */}
+          <div className="hidden gap-4 p-4 pt-8 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <span aria-hidden="true" />
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-sm font-medium text-slate-700">
+                Reader name
+              </span>
+              <LabeledSelect
+                id="sort-by-reader"
+                label="Sort by reader name"
+                placeholder="–"
+                value={
+                  sort.field === 'reader' && sort.direction !== 'none'
+                    ? sort.direction
+                    : ''
+                }
+                options={SORT_OPTIONS}
+                disabled={false}
+                labelClassName="sr-only"
+                compact
+                onChange={(value) => handleSortChange('reader', value)}
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-sm font-medium text-slate-700">
+                Book (Title, Authors)
+              </span>
+              <LabeledSelect
+                id="sort-by-book"
+                label="Sort by book title"
+                placeholder="–"
+                value={
+                  sort.field === 'book' && sort.direction !== 'none'
+                    ? sort.direction
+                    : ''
+                }
+                options={SORT_OPTIONS}
+                disabled={false}
+                labelClassName="sr-only"
+                compact
+                onChange={(value) => handleSortChange('book', value)}
+              />
+            </div>
+            <div aria-hidden="true" className="w-10" />
           </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-sm font-medium text-slate-700">
-              Book (Title, Authors)
-            </span>
-            <LabeledSelect
-              id="sort-by-book"
-              label="Sort by book title"
-              placeholder="–"
-              value={
-                sort.field === 'book' && sort.direction !== 'none'
-                  ? sort.direction
-                  : ''
-              }
-              options={SORT_OPTIONS}
-              disabled={false}
-              labelClassName="sr-only"
-              compact
-              onChange={(value) => handleSortChange('book', value)}
-            />
-          </div>
-          <div aria-hidden="true" className="w-10" />
-        </div>
 
-        <ul
-          aria-label="Order rows"
-          aria-busy={!isStoreReady}
-          className="flex flex-col gap-3"
-        >
-          {displayRows.map((row, index) => (
-            <OrderRow
-              key={row.id}
-              row={row}
-              position={index + 1}
-              readers={readers}
-              books={books}
-              canDelete={rows.length > 1 && row.id !== trailingDraftId}
-              isDraft={row.id === trailingDraftId}
-              hasLoadError={hasLoadError}
-              focusRequestId={
-                focusRequest?.value === row.id ? focusRequest.id : null
-              }
-              onReaderChange={handleReaderChange}
-              onBookChange={handleBookChange}
-              onDelete={handleDelete}
-            />
-          ))}
-        </ul>
+          <ul
+            aria-label="Order rows"
+            aria-busy={!isStoreReady}
+            className="flex flex-col"
+          >
+            {displayRows.map((row, index) => (
+              <OrderRow
+                key={row.id}
+                row={row}
+                position={index + 1}
+                readers={readers}
+                books={books}
+                canDelete={rows.length > 1 && row.id !== trailingDraftId}
+                isDraft={row.id === trailingDraftId}
+                isLast={index === displayRows.length - 1}
+                hasLoadError={hasLoadError}
+                focusRequestId={
+                  focusRequest?.value === row.id ? focusRequest.id : null
+                }
+                onReaderChange={handleReaderChange}
+                onBookChange={handleBookChange}
+                onDelete={handleDelete}
+              />
+            ))}
+          </ul>
+        </div>
       </div>
 
       {/* Pinned to the viewport bottom: `mt-auto` pushes it down when the

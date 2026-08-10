@@ -20,6 +20,8 @@ interface OrderRowProps {
    * the next pairing goes into. It cannot be deleted, and the hint says why.
    */
   isDraft: boolean;
+  /** Last row in display order — gets extra bottom padding inside the box. */
+  isLast?: boolean;
   /** The catalog request failed, so empty dropdowns are an error, not a result. */
   hasLoadError: boolean;
   /**
@@ -69,6 +71,7 @@ export default function OrderRow({
   books,
   canDelete,
   isDraft,
+  isLast = false,
   hasLoadError,
   focusRequestId,
   onReaderChange,
@@ -96,9 +99,11 @@ export default function OrderRow({
   };
 
   return (
-    // Each row is its own card — the list around it draws no shared border or
-    // divider, only the flex gap that matches the header → first-row gap.
-    <li className="rounded-lg border border-slate-200 bg-white p-4">
+    // The list and header share one border/background (see OrderList.tsx);
+    // this row only pads its content — no border or divider of its own. The
+    // last row gets extra bottom padding so the box's white background has
+    // real breathing room below it, not just the content's own padding.
+    <li className={isLast ? 'p-4 pb-8' : 'p-4'}>
       <fieldset>
         <legend className="sr-only">Row {position}</legend>
 

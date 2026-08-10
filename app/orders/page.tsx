@@ -27,7 +27,7 @@ export default async function OrdersPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-slate-950">
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-10 sm:px-6">
-        <header className="mb-6">
+        <header className="mb-2">
           <h1 className="text-3xl font-bold tracking-tight text-white">
             Books Borrowed
           </h1>
