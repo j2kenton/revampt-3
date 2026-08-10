@@ -1,17 +1,17 @@
 /**
  * OrderRow Component Tests
+ *
+ * OrderRow is presentational — it reports intent upward and holds no store
+ * state — so these tests assert on the rendered contract and the callbacks.
  */
 
 import type { ComponentProps } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
-import { legacy_createStore as createStore } from 'redux';
-import { Provider } from 'react-redux';
 
-import { rootReducer } from '@/lib/redux/rootReducer';
+import type { SelectOption } from '@/lib/library/types';
 import type { OrderRow as OrderRowState } from '@/lib/redux/features/orders/types';
-import type { SelectOption } from '@/lib/swr/types';
 
 import OrderRow from './OrderRow';
 
@@ -31,35 +31,47 @@ const emptyRow: OrderRowState = {
   bookId: null,
 };
 
+type Handlers = Pick<
+  ComponentProps<typeof OrderRow>,
+  'onReaderChange' | 'onBookChange' | 'onAdd' | 'onDelete'
+>;
+
 function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
-  const store = createStore(rootReducer);
+  const handlers = {
+    onReaderChange: jest.fn(),
+    onBookChange: jest.fn(),
+    onAdd: jest.fn(),
+    onDelete: jest.fn(),
+  } satisfies Handlers;
+
   render(
-    <Provider store={store}>
-      <ul>
-        <OrderRow
-          row={emptyRow}
-          readers={readers}
-          books={books}
-          isLast
-          canDelete={false}
-          isLoading={false}
-          {...props}
-        />
-      </ul>
-    </Provider>,
+    <ul>
+      <OrderRow
+        row={emptyRow}
+        position={1}
+        readers={readers}
+        books={books}
+        isLast
+        canDelete={false}
+        hasLoadError={false}
+        shouldFocus={false}
+        {...handlers}
+        {...props}
+      />
+    </ul>,
   );
-  return store;
+
+  return handlers;
 }
 
 describe('OrderRow', () => {
   it('renders labeled reader and book selects with their options', () => {
     renderRow();
 
-    const readerSelect = screen.getByRole('combobox', { name: /reader/i });
-    const bookSelect = screen.getByRole('combobox', { name: /book/i });
-
-    expect(readerSelect).toBeInTheDocument();
-    expect(bookSelect).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: /reader/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /book/i })).toBeInTheDocument();
     expect(
       screen.getByRole('option', { name: 'Ada Lovelace' }),
     ).toBeInTheDocument();
@@ -68,54 +80,114 @@ describe('OrderRow', () => {
     ).toBeInTheDocument();
   });
 
+  it('groups its fields under the row position', () => {
+    renderRow({ position: 3 });
+
+    expect(screen.getByRole('group', { name: 'Row 3' })).toBeInTheDocument();
+  });
+
   it('shows the add button only on the last row', () => {
     renderRow({ isLast: false });
+
     expect(
       screen.queryByRole('button', { name: /add row/i }),
     ).not.toBeInTheDocument();
   });
 
-  it('disables the delete button when the row cannot be deleted', () => {
-    renderRow({ canDelete: false });
-    expect(screen.getByRole('button', { name: /delete row/i })).toBeDisabled();
-  });
-
-  it('enables the delete button when the row can be deleted', () => {
-    renderRow({ canDelete: true });
-    expect(
-      screen.getByRole('button', { name: /delete row/i }),
-    ).toBeEnabled();
-  });
-
-  it('disables both selects with a Loading… placeholder while loading', () => {
-    renderRow({ isLoading: true, readers: [], books: [] });
-
-    expect(screen.getByRole('combobox', { name: /reader/i })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: /book/i })).toBeDisabled();
-    expect(screen.getAllByRole('option', { name: 'Loading…' })).toHaveLength(2);
-  });
-
-  it('stores the selected reader in Redux', async () => {
+  it('reports the selected reader upward', async () => {
     const user = userEvent.setup();
-    const store = renderRow();
+    const { onReaderChange } = renderRow();
 
     await user.selectOptions(
       screen.getByRole('combobox', { name: /reader/i }),
       'r2',
     );
 
-    expect(store.getState().orders.rows[0].readerId).toBe('r2');
+    expect(onReaderChange).toHaveBeenCalledWith('initial-row', 'r2');
   });
 
-  it('stores the selected book in Redux', async () => {
+  it('reports the selected book upward', async () => {
     const user = userEvent.setup();
-    const store = renderRow();
+    const { onBookChange } = renderRow();
 
     await user.selectOptions(
       screen.getByRole('combobox', { name: /book/i }),
       'b1',
     );
 
-    expect(store.getState().orders.rows[0].bookId).toBe('b1');
+    expect(onBookChange).toHaveBeenCalledWith('initial-row', 'b1');
+  });
+
+  it('requests a new row when + is pressed', async () => {
+    const user = userEvent.setup();
+    const { onAdd } = renderRow();
+
+    await user.click(screen.getByRole('button', { name: /add row/i }));
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes the row when deletion is allowed', async () => {
+    const user = userEvent.setup();
+    const { onDelete } = renderRow({ canDelete: true });
+
+    await user.click(screen.getByRole('button', { name: /delete row/i }));
+
+    expect(onDelete).toHaveBeenCalledWith('initial-row');
+  });
+
+  describe('when the row cannot be deleted', () => {
+    it('marks delete as unavailable but keeps it reachable and explained', () => {
+      renderRow({ canDelete: false });
+
+      const deleteButton = screen.getByRole('button', { name: /delete row/i });
+
+      expect(deleteButton).toHaveAttribute('aria-disabled', 'true');
+      // aria-disabled, not disabled: a keyboard user can still reach the
+      // control and hear why it does nothing.
+      expect(deleteButton).toBeEnabled();
+      expect(deleteButton).toHaveAccessibleDescription(
+        /at least one row/i,
+      );
+    });
+
+    it('ignores the click', async () => {
+      const user = userEvent.setup();
+      const { onDelete } = renderRow({ canDelete: false });
+
+      await user.click(screen.getByRole('button', { name: /delete row/i }));
+
+      expect(onDelete).not.toHaveBeenCalled();
+    });
+  });
+
+  it('disables a dropdown and says so when the catalog failed to load', () => {
+    renderRow({ readers: [], books: [], hasLoadError: true });
+
+    expect(screen.getByRole('combobox', { name: /reader/i })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /book/i })).toBeDisabled();
+    expect(
+      screen.getByRole('option', { name: 'Readers unavailable' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'Books unavailable' }),
+    ).toBeInTheDocument();
+  });
+
+  it('distinguishes an empty catalog from a failed one', () => {
+    renderRow({ readers: [], books: [], hasLoadError: false });
+
+    expect(
+      screen.getByRole('option', { name: 'No readers available' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'No books available' }),
+    ).toBeInTheDocument();
+  });
+
+  it('takes focus when the list asks it to', () => {
+    renderRow({ shouldFocus: true });
+
+    expect(screen.getByRole('combobox', { name: /reader/i })).toHaveFocus();
   });
 });

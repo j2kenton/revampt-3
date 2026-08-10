@@ -64,55 +64,6 @@ export interface Todo {
 }
 
 /**
- * FreeAPI.app envelope — every endpoint wraps its payload in
- * { statusCode, data, message, success }, and the list endpoints nest the
- * item array one level deeper at data.data.
- */
-export interface FreeApiListResponse<T> {
-  statusCode: number;
-  data: {
-    page: number;
-    limit: number;
-    totalPages: number;
-    totalItems: number;
-    data: T[];
-  };
-  message: string;
-  success: boolean;
-}
-
-/**
- * A reader item from /public/randomusers (only the fields we consume)
- */
-export interface FreeApiReader {
-  id: number | string;
-  name: {
-    title: string;
-    first: string;
-    last: string;
-  };
-}
-
-/**
- * A book item from /public/books (only the fields we consume)
- */
-export interface FreeApiBook {
-  id: number | string;
-  volumeInfo: {
-    title: string;
-    authors?: string[];
-  };
-}
-
-/**
- * Narrow shape the orders UI consumes — components never see the raw API
- */
-export interface SelectOption {
-  id: string;
-  label: string;
-}
-
-/**
  * SWR configuration options
  */
 export interface SwrConfig {

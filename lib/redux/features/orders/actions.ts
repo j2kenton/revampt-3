@@ -1,3 +1,5 @@
+import { createId } from '@/lib/utils/createId';
+
 import {
   OrdersActionType,
   AddRowAction,
@@ -9,11 +11,12 @@ import {
 
 // Action Creators
 
-// The id is generated here (at dispatch time) so it stays stable across
-// persist/rehydrate — the reducer must stay pure.
+// The id is generated here (at dispatch time) rather than in the reducer, both
+// to keep the reducer pure and so the caller can read the new row's id off the
+// action — the Orders list uses it to move focus to the row it just created.
 export const addRow = (): AddRowAction => ({
   type: OrdersActionType.ADD_ROW,
-  payload: { rowId: crypto.randomUUID() },
+  payload: { rowId: createId() },
 });
 
 export const deleteRow = (rowId: string): DeleteRowAction => ({

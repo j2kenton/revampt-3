@@ -1,52 +1,47 @@
-'use client';
+import type { Metadata } from 'next';
 
-import { useAppSelector } from '@/lib/redux/hooks';
-import { useBooks, useReaders } from '@/lib/swr/useLibrary';
+import { getLibraryCatalog } from '@/lib/library/api';
 
-import OrderRow from './OrderRow';
+import OrderList from './OrderList';
+
+export const metadata: Metadata = {
+  title: 'Create list',
+  description: 'Pair each reader with a book to build a reading list.',
+};
 
 /**
  * Create list screen — pairs readers with books, one order per row.
  *
- * Fetches both option lists once here and passes them down so N rows
- * don't fire N requests. Rows live in Redux (persisted to localStorage),
- * so the list survives closing the tab.
+ * Server Component: both option lists are fetched and cached here, so the
+ * browser makes no upstream calls and the rows render against data that is
+ * already in the payload. Only the list below ships as client JavaScript.
  */
-export default function OrdersPage() {
-  const rows = useAppSelector((state) => state.orders.rows);
-  const readers = useReaders();
-  const books = useBooks();
-
-  const error = readers.error ?? books.error;
-  const isLoading = readers.isLoading || books.isLoading;
-
-  // TODO: reader-column sort toggle — sort a display copy of `rows` here
-  // (keeping store order untouched); skipped for time.
-  // TODO: Reset button — dispatch resetRows() (already in the slice); skipped for time.
-  // TODO: Save button — state already persists on every change; a real Save
-  // would POST rows to something like /api/orders; skipped for time.
+export default async function OrdersPage() {
+  const { readers, books, hasLoadError } = await getLibraryCatalog();
 
   return (
-    <main>
-      <h1>Create list</h1>
-      {error && (
-        <p role="alert">
-          Could not load readers or books. Please try reloading the page.
+    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          Create list
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Pair a reader with a book, and add a row for each pairing. Your list
+          is saved in this browser.
+        </p>
+      </header>
+
+      {hasLoadError && (
+        <p
+          role="alert"
+          className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          Could not load readers or books. Any rows you have already built are
+          safe — please reload the page to try again.
         </p>
       )}
-      <ul>
-        {rows.map((row, index) => (
-          <OrderRow
-            key={row.id}
-            row={row}
-            readers={readers.options}
-            books={books.options}
-            isLast={index === rows.length - 1}
-            canDelete={rows.length > 1}
-            isLoading={isLoading}
-          />
-        ))}
-      </ul>
+
+      <OrderList readers={readers} books={books} hasLoadError={hasLoadError} />
     </main>
   );
 }
