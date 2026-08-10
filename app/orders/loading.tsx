@@ -8,7 +8,7 @@ export default function Loading() {
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <header className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-          Create list
+          Books Borrowed
         </h1>
         <p role="status" className="mt-2 text-sm text-slate-600">
           Loading readers and books…

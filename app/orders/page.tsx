@@ -5,12 +5,12 @@ import { getLibraryCatalog } from '@/lib/library/api';
 import OrderList from './OrderList';
 
 export const metadata: Metadata = {
-  title: 'Create list',
+  title: 'Books Borrowed',
   description: 'Pair each reader with a book to build a reading list.',
 };
 
 /**
- * Create list screen — pairs readers with books, one order per row.
+ * Books Borrowed screen — pairs readers with books, one order per row.
  *
  * Server Component: both option lists are fetched and cached here, so the
  * browser makes no upstream calls and the rows render against data that is
@@ -29,7 +29,7 @@ export default async function OrdersPage() {
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-10 sm:px-6">
         <header className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight text-white">
-            Create list
+            Books Borrowed
           </h1>
         </header>
 

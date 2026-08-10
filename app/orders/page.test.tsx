@@ -45,7 +45,7 @@ describe('OrdersPage', () => {
     await renderPage();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: /create list/i }),
+      screen.getByRole('heading', { level: 1, name: /books borrowed/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(/pair a reader with a book/i),

@@ -86,7 +86,7 @@ const SORT_OPTIONS: SelectOption[] = [
 ];
 
 /**
- * The interactive half of the Create list screen: the rows plus the sort
+ * The interactive half of the Books Borrowed screen: the rows plus the sort
  * toolbar above them and the Clear all / Save bar pinned below them.
  *
  * Client component because the rows live in Redux (persisted to localStorage,
