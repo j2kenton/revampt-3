@@ -5,15 +5,16 @@ import { test, expect } from '@playwright/test';
  * This demonstrates basic Playwright testing patterns.
  */
 test.describe('Homepage', () => {
-  test('should display the homepage', async ({ page }) => {
+  test('should redirect to the Create list screen', async ({ page }) => {
     // Navigate to the homepage
     await page.goto('/');
 
     // Wait for the page to load
     await page.waitForLoadState('networkidle');
 
-    // Check that the page loaded successfully
-    await expect(page).toHaveTitle(/Next.js/);
+    // The home page redirects to /orders, whose metadata sets the title
+    await expect(page).toHaveURL(/\/orders$/);
+    await expect(page).toHaveTitle(/Create list/);
   });
 });
 

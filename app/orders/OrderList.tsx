@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { SelectOption } from '@/lib/library/types';
@@ -12,7 +12,10 @@ import {
   setReader,
 } from '@/lib/redux/features/orders/actions';
 import { INITIAL_ROW_ID } from '@/lib/redux/features/orders/reducer';
-import { MAX_ORDER_ROWS } from '@/lib/redux/features/orders/types';
+import {
+  MAX_ORDER_ROWS,
+  type OrderRow as OrderRowState,
+} from '@/lib/redux/features/orders/types';
 import {
   useAppDispatch,
   useAppSelector,
@@ -20,14 +23,10 @@ import {
 } from '@/lib/redux/hooks';
 
 import { saveOrders, type SaveOrdersResult } from './actions';
+import LabeledSelect from './LabeledSelect';
 import OrderRow from './OrderRow';
 import { INCOMPLETE_ROW_MESSAGE, isRowSavable, toIdSet } from './rowValidation';
-import {
-  nextSortDirection,
-  SORT_DIRECTION_LABELS,
-  sortRowsByReader,
-  type ReaderSortDirection,
-} from './sortRows';
+import { sortRows, type SortDirection } from './sortRows';
 
 interface OrderListProps {
   readers: SelectOption[];
@@ -48,6 +47,12 @@ interface Request<T> {
   id: number;
 }
 
+/** Which column the display sort runs on, or none at all. */
+interface SortState {
+  field: 'reader' | 'book' | null;
+  direction: SortDirection;
+}
+
 const nextRequest = <T,>(
   previous: Request<T> | null,
   value: T,
@@ -62,27 +67,36 @@ const rowCount = (count: number): string =>
 const pairingCount = (count: number): string =>
   `${count} ${count === 1 ? 'pairing' : 'pairings'}`;
 
+/** Falsy covers both null and the '' a re-selected placeholder writes. */
+const isEmptyRow = (row: OrderRowState): boolean =>
+  !row.readerId && !row.bookId;
+
 const CATALOG_UNAVAILABLE_MESSAGE =
   'Readers and books could not be loaded, so the list cannot be saved. Please reload the page and try again.';
 
 const CATALOG_EMPTY_MESSAGE =
   'There are no readers or books to choose from, so the list cannot be saved yet.';
 
-/** Spelled-out equivalents of the arrow labels, for the live region. */
-const SORT_ANNOUNCEMENTS: Record<ReaderSortDirection, string> = {
-  none: 'Sorting off. Rows are shown in the order they were added.',
-  asc: 'Rows sorted by reader, A to Z.',
-  desc: 'Rows sorted by reader, Z to A.',
-};
+const EMPTY_LIST_MESSAGE = 'Add at least one row before saving.';
+
+/** Shared by both sort dropdowns; the placeholder option is "Unsorted". */
+const SORT_OPTIONS: SelectOption[] = [
+  { id: 'asc', label: 'A → Z' },
+  { id: 'desc', label: 'Z → A' },
+];
 
 /**
- * The interactive half of the Create list screen: the rows plus their
- * toolbar (sort / reset / save).
+ * The interactive half of the Create list screen: the rows plus the sort
+ * toolbar above them and the Clear all / Save bar pinned below them.
  *
  * Client component because the rows live in Redux (persisted to localStorage,
  * so a list survives closing the tab) and because adding/removing a row has
  * focus and announcement side effects. The catalog itself arrives as props —
  * it was already fetched on the server.
+ *
+ * There is no add button: the list keeps a trailing blank draft row, and an
+ * effect appends a fresh one the moment the last row gains both a reader and
+ * a book (see below). The draft is excluded from saves and cannot be deleted.
  *
  * Sorting is display-only: the store always keeps insertion order, and the
  * component renders a sorted copy, so positions, announcements, and focus
@@ -116,8 +130,10 @@ export default function OrderList({
     null,
   );
 
-  const [sortDirection, setSortDirection] =
-    useState<ReaderSortDirection>('none');
+  const [sort, setSort] = useState<SortState>({
+    field: null,
+    direction: 'none',
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<SaveOrdersResult | null>(null);
 
@@ -126,18 +142,44 @@ export default function OrderList({
   // rather than confirming a list that no longer exists.
   const saveRequestRef = useRef(0);
 
-  const displayRows = sortRowsByReader(rows, readers, sortDirection);
+  // True only when the edit that completed the last row came from the user in
+  // this session — an append triggered by rehydrating a persisted list stays
+  // silent, because nothing just happened from the user's point of view.
+  const pendingAppendAnnouncementRef = useRef(false);
+
+  // The id of the complete last row a draft has already been appended for.
+  // Guards the invariant effect against firing twice for the same row before
+  // the store update lands — StrictMode double-invokes mount effects, and an
+  // unguarded rehydration append would produce two drafts in development.
+  const appendedForRowIdRef = useRef<string | null>(null);
+
+  const displayRows =
+    sort.field === null
+      ? rows
+      : sortRows(
+          rows,
+          sort.field === 'reader' ? 'readerId' : 'bookId',
+          sort.field === 'reader' ? readers : books,
+          sort.direction,
+        );
+
+  const lastRow = rows[rows.length - 1];
+  /** The trailing fully-empty draft — undeletable and excluded from saves. */
+  const trailingDraftId = isEmptyRow(lastRow) ? lastRow.id : null;
+
+  // A partially completed trailing row is *not* a draft: the user has started
+  // it, so it counts toward save validation like any other row.
+  const savableRows = trailingDraftId !== null ? rows.slice(0, -1) : rows;
 
   const readerIds = toIdSet(readers);
   const bookIds = toIdSet(books);
-  const hasUnsavableRow = rows.some(
+  const hasUnsavableRow = savableRows.some(
     (row) => !isRowSavable(row, readerIds, bookIds),
   );
 
   // One untouched row is what a reset produces, so reset is a no-op then.
   const isPristine =
     rows.length === 1 && rows[0].readerId === null && rows[0].bookId === null;
-  const canAddRow = rows.length < MAX_ORDER_ROWS;
 
   // A catalog that came back empty disables exactly the same selects a failed
   // one does, so it blocks saving for the same reason — only the wording and
@@ -152,9 +194,9 @@ export default function OrderList({
     setFocusRequest((previous) => nextRequest(previous, rowId));
   };
 
-  const announce = (message: string) => {
+  const announce = useCallback((message: string) => {
     setAnnouncement((previous) => nextRequest(previous, message));
-  };
+  }, []);
 
   /** Any edit invalidates both an in-flight save and a displayed result. */
   const invalidateSave = () => {
@@ -162,27 +204,46 @@ export default function OrderList({
     setSaveResult(null);
   };
 
-  const handleAdd = () => {
-    if (!isStoreReady || !canAddRow) {
+  // The trailing-draft invariant: whenever the last row in store order is
+  // complete and the ceiling has not been reached, append a fresh blank row.
+  // An effect rather than handler logic so a rehydrated list that ends with a
+  // complete row gains its draft too. Focus is never moved — the user is
+  // still in the row they just completed.
+  useEffect(() => {
+    if (!isStoreReady) {
       return;
     }
 
-    const action = addRow();
+    const last = rows[rows.length - 1];
+    const lastIsComplete = Boolean(last?.readerId && last?.bookId);
 
-    dispatch(action);
-    invalidateSave();
-    requestFocus(action.payload.rowId);
-    // A new row has no reader, so it displays last under any sort direction —
-    // its displayed position is always the new total.
-    announce(
-      `Row ${rows.length + 1} added. ${rowCount(rows.length + 1)} total.`,
-    );
-  };
+    if (!lastIsComplete || rows.length >= MAX_ORDER_ROWS) {
+      appendedForRowIdRef.current = null;
+      pendingAppendAnnouncementRef.current = false;
+      return;
+    }
+
+    if (appendedForRowIdRef.current === last.id) {
+      return; // The draft for this row is already on its way into the store.
+    }
+
+    appendedForRowIdRef.current = last.id;
+    dispatch(addRow());
+    if (pendingAppendAnnouncementRef.current) {
+      pendingAppendAnnouncementRef.current = false;
+      announce('New blank row added below.');
+    }
+  }, [rows, isStoreReady, dispatch, announce]);
 
   const handleDelete = (rowId: string) => {
     const index = displayRows.findIndex((row) => row.id === rowId);
 
-    if (!isStoreReady || index === -1 || rows.length === 1) {
+    if (
+      !isStoreReady ||
+      index === -1 ||
+      rows.length === 1 ||
+      rowId === trailingDraftId
+    ) {
       return;
     }
 
@@ -203,6 +264,17 @@ export default function OrderList({
       return;
     }
 
+    // This edit is the one completing the last row, so the append the
+    // invariant effect is about to make deserves an announcement.
+    if (
+      rowId === lastRow.id &&
+      readerId !== '' &&
+      Boolean(lastRow.bookId) &&
+      rows.length < MAX_ORDER_ROWS
+    ) {
+      pendingAppendAnnouncementRef.current = true;
+    }
+
     dispatch(setReader(rowId, readerId));
     invalidateSave();
   };
@@ -212,15 +284,34 @@ export default function OrderList({
       return;
     }
 
+    if (
+      rowId === lastRow.id &&
+      bookId !== '' &&
+      Boolean(lastRow.readerId) &&
+      rows.length < MAX_ORDER_ROWS
+    ) {
+      pendingAppendAnnouncementRef.current = true;
+    }
+
     dispatch(setBook(rowId, bookId));
     invalidateSave();
   };
 
-  const handleSortToggle = () => {
-    const next = nextSortDirection(sortDirection);
+  const handleSortChange = (field: 'reader' | 'book', value: string) => {
+    // The dropdowns are mutually exclusive: picking a direction on one resets
+    // the other to Unsorted, and Unsorted on either turns sorting off.
+    if (value !== 'asc' && value !== 'desc') {
+      setSort({ field: null, direction: 'none' });
+      announce('Sorting off. Rows are shown in the order they were added.');
+      return;
+    }
 
-    setSortDirection(next);
-    announce(SORT_ANNOUNCEMENTS[next]);
+    setSort({ field, direction: value });
+    announce(
+      `Rows sorted by ${field === 'reader' ? 'reader name' : 'book title'}, ${
+        value === 'asc' ? 'A to Z' : 'Z to A'
+      }.`,
+    );
   };
 
   const handleReset = () => {
@@ -231,7 +322,7 @@ export default function OrderList({
     dispatch(resetRows());
     invalidateSave();
     requestFocus(INITIAL_ROW_ID);
-    announce('List reset to one empty row.');
+    announce('List cleared to one empty row.');
   };
 
   const handleSave = async () => {
@@ -244,6 +335,12 @@ export default function OrderList({
     // control with nothing in it.
     if (!canSave) {
       setSaveResult({ status: 'error', message: saveBlockedMessage });
+      return;
+    }
+
+    // Only the trailing draft exists — there is nothing to save yet.
+    if (savableRows.length === 0) {
+      setSaveResult({ status: 'error', message: EMPTY_LIST_MESSAGE });
       return;
     }
 
@@ -260,7 +357,8 @@ export default function OrderList({
     setSaveResult(null);
 
     try {
-      const result = await saveOrders(rows);
+      // The draft is excluded, so the reported count is real pairings only.
+      const result = await saveOrders(savableRows);
 
       if (saveRequestRef.current !== requestId) {
         return; // The list changed while saving; this answer is about a stale list.
@@ -288,40 +386,47 @@ export default function OrderList({
 
   return (
     <>
+      <div className="mb-4 flex flex-wrap gap-3">
+        <div className="w-44">
+          <LabeledSelect
+            id="sort-by-reader"
+            label="Sort by reader name"
+            placeholder="Unsorted"
+            value={
+              sort.field === 'reader' && sort.direction !== 'none'
+                ? sort.direction
+                : ''
+            }
+            options={SORT_OPTIONS}
+            disabled={false}
+            labelClassName="text-slate-300"
+            onChange={(value) => handleSortChange('reader', value)}
+          />
+        </div>
+        <div className="w-44">
+          <LabeledSelect
+            id="sort-by-book"
+            label="Sort by book title"
+            placeholder="Unsorted"
+            value={
+              sort.field === 'book' && sort.direction !== 'none'
+                ? sort.direction
+                : ''
+            }
+            options={SORT_OPTIONS}
+            disabled={false}
+            labelClassName="text-slate-300"
+            onChange={(value) => handleSortChange('book', value)}
+          />
+        </div>
+      </div>
+
       {/* Unavailable actions use aria-disabled, not disabled, so they stay
           reachable and can explain themselves. Two click contracts, by design:
           an action blocked by something the user should act on (Save with no
           catalog) reports why when clicked; one whose outcome already holds
-          (Reset on an empty list, Delete on the last row, Add at the ceiling)
-          is a silent no-op carrying an sr-only description. */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="outline" onClick={handleSortToggle}>
-          Sort by reader: {SORT_DIRECTION_LABELS[sortDirection]}
-        </Button>
-
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            aria-disabled={isPristine}
-            aria-describedby={isPristine ? 'reset-hint' : undefined}
-            onClick={handleReset}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-          >
-            Reset list
-          </Button>
-          <Button
-            type="button"
-            aria-disabled={isSaving || !canSave}
-            aria-describedby={canSave ? undefined : 'save-hint'}
-            onClick={handleSave}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-          >
-            {isSaving ? 'Saving…' : 'Save list'}
-          </Button>
-        </div>
-      </div>
-
+          (Clear all on an empty list, Delete on the draft) is a silent no-op
+          carrying an sr-only description. */}
       {isPristine && (
         <p id="reset-hint" className="sr-only">
           The list is already empty.
@@ -334,27 +439,10 @@ export default function OrderList({
         </p>
       )}
 
-      {/* role="alert" announces on mount; the success line goes through the
-          persistent status region below instead, which is more reliable than
-          mounting a status element with its content already in place. */}
-      {saveResult?.status === 'error' && (
-        <p
-          role="alert"
-          className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-        >
-          {saveResult.message}
-        </p>
-      )}
-      {saveResult?.status === 'success' && (
-        <p className="mb-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          Saved {pairingCount(saveResult.savedCount)}.
-        </p>
-      )}
-
       <ul
         aria-label="Order rows"
         aria-busy={!isStoreReady}
-        className="space-y-4"
+        className="space-y-4 pb-6"
       >
         {displayRows.map((row, index) => (
           <OrderRow
@@ -363,20 +451,63 @@ export default function OrderList({
             position={index + 1}
             readers={readers}
             books={books}
-            isLast={index === displayRows.length - 1}
-            canDelete={rows.length > 1}
-            canAdd={canAddRow}
+            canDelete={rows.length > 1 && row.id !== trailingDraftId}
+            isDraft={row.id === trailingDraftId}
             hasLoadError={hasLoadError}
             focusRequestId={
               focusRequest?.value === row.id ? focusRequest.id : null
             }
             onReaderChange={handleReaderChange}
             onBookChange={handleBookChange}
-            onAdd={handleAdd}
             onDelete={handleDelete}
           />
         ))}
       </ul>
+
+      {/* Pinned to the viewport bottom: `mt-auto` pushes it down when the
+          list is short (the page shell is a min-h-dvh flex column), and
+          `sticky bottom-0` keeps it in view while a long list scrolls
+          underneath. */}
+      <div className="sticky bottom-0 mt-auto border-t border-slate-800 bg-slate-950 py-4">
+        {/* role="alert" announces on mount; the success line goes through the
+            persistent status region below instead, which is more reliable
+            than mounting a status element with its content already in place. */}
+        {saveResult?.status === 'error' && (
+          <p
+            role="alert"
+            className="mb-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            {saveResult.message}
+          </p>
+        )}
+        {saveResult?.status === 'success' && (
+          <p className="mb-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+            Saved {pairingCount(saveResult.savedCount)}.
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            aria-disabled={isPristine}
+            aria-describedby={isPristine ? 'reset-hint' : undefined}
+            onClick={handleReset}
+            className="border-slate-700 bg-transparent text-white hover:bg-slate-800 hover:text-white aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          >
+            Clear all
+          </Button>
+          <Button
+            type="button"
+            aria-disabled={isSaving || !canSave}
+            aria-describedby={canSave ? undefined : 'save-hint'}
+            onClick={handleSave}
+            className="bg-white text-slate-950 hover:bg-slate-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          >
+            {isSaving ? 'Saving…' : 'Save list'}
+          </Button>
+        </div>
+      </div>
 
       {/* Row changes are silent for screen reader users without this. The
           keyed span is what makes a repeated message announce again: screen

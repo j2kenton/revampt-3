@@ -41,12 +41,15 @@ describe('OrdersPage', () => {
     getLibraryCatalogMock.mockResolvedValue(loadedCatalog);
   });
 
-  it('renders the screen heading', async () => {
+  it('renders the screen heading without the old subheading', async () => {
     await renderPage();
 
     expect(
       screen.getByRole('heading', { level: 1, name: /create list/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/pair a reader with a book/i),
+    ).not.toBeInTheDocument();
   });
 
   it('passes the server-fetched catalog into the row dropdowns', async () => {

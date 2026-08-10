@@ -33,14 +33,13 @@ const emptyRow: OrderRowState = {
 
 type Handlers = Pick<
   ComponentProps<typeof OrderRow>,
-  'onReaderChange' | 'onBookChange' | 'onAdd' | 'onDelete'
+  'onReaderChange' | 'onBookChange' | 'onDelete'
 >;
 
 function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
   const handlers = {
     onReaderChange: jest.fn(),
     onBookChange: jest.fn(),
-    onAdd: jest.fn(),
     onDelete: jest.fn(),
   } satisfies Handlers;
 
@@ -51,9 +50,8 @@ function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
         position={1}
         readers={readers}
         books={books}
-        isLast
         canDelete={false}
-        canAdd
+        isDraft={false}
         hasLoadError={false}
         focusRequestId={null}
         {...handlers}
@@ -72,13 +70,15 @@ function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
 }
 
 describe('OrderRow', () => {
-  it('renders labeled reader and book selects with their options', () => {
+  it('renders labeled reader-name and book-title selects with their options', () => {
     renderRow();
 
     expect(
-      screen.getByRole('combobox', { name: /reader/i }),
+      screen.getByRole('combobox', { name: 'Reader name' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: /book/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Book title' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('option', { name: 'Ada Lovelace' }),
     ).toBeInTheDocument();
@@ -93,12 +93,12 @@ describe('OrderRow', () => {
     expect(screen.getByRole('group', { name: 'Row 3' })).toBeInTheDocument();
   });
 
-  it('shows the add button only on the last row', () => {
-    renderRow({ isLast: false });
+  it('shows the row number as its own column', () => {
+    renderRow({ position: 7 });
 
-    expect(
-      screen.queryByRole('button', { name: /add row/i }),
-    ).not.toBeInTheDocument();
+    // Decorative for screen readers — the fieldset legend already carries
+    // the position — but visible to everyone else.
+    expect(screen.getByText('7')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('reports the selected reader upward', async () => {
@@ -106,7 +106,7 @@ describe('OrderRow', () => {
     const { onReaderChange } = renderRow();
 
     await user.selectOptions(
-      screen.getByRole('combobox', { name: /reader/i }),
+      screen.getByRole('combobox', { name: 'Reader name' }),
       'r2',
     );
 
@@ -118,48 +118,18 @@ describe('OrderRow', () => {
     const { onBookChange } = renderRow();
 
     await user.selectOptions(
-      screen.getByRole('combobox', { name: /book/i }),
+      screen.getByRole('combobox', { name: 'Book title' }),
       'b1',
     );
 
     expect(onBookChange).toHaveBeenCalledWith('initial-row', 'b1');
   });
 
-  it('requests a new row when + is pressed', async () => {
-    const user = userEvent.setup();
-    const { onAdd } = renderRow();
-
-    await user.click(screen.getByRole('button', { name: /add row/i }));
-
-    expect(onAdd).toHaveBeenCalledTimes(1);
-  });
-
-  describe('when the list is at its row ceiling', () => {
-    it('marks add as unavailable but keeps it reachable and explained', () => {
-      renderRow({ canAdd: false });
-
-      const addButton = screen.getByRole('button', { name: /add row/i });
-
-      expect(addButton).toHaveAttribute('aria-disabled', 'true');
-      expect(addButton).toBeEnabled();
-      expect(addButton).toHaveAccessibleDescription(/at most 100 rows/i);
-    });
-
-    it('ignores the click', async () => {
-      const user = userEvent.setup();
-      const { onAdd } = renderRow({ canAdd: false });
-
-      await user.click(screen.getByRole('button', { name: /add row/i }));
-
-      expect(onAdd).not.toHaveBeenCalled();
-    });
-  });
-
   it('deletes the row when deletion is allowed', async () => {
     const user = userEvent.setup();
-    const { onDelete } = renderRow({ canDelete: true });
+    const { onDelete } = renderRow({ canDelete: true, position: 2 });
 
-    await user.click(screen.getByRole('button', { name: /delete row/i }));
+    await user.click(screen.getByRole('button', { name: 'Delete row 2' }));
 
     expect(onDelete).toHaveBeenCalledWith('initial-row');
   });
@@ -177,6 +147,14 @@ describe('OrderRow', () => {
       expect(deleteButton).toHaveAccessibleDescription(/at least one row/i);
     });
 
+    it('explains the trailing draft in its own words', () => {
+      renderRow({ canDelete: false, isDraft: true });
+
+      expect(
+        screen.getByRole('button', { name: /delete row/i }),
+      ).toHaveAccessibleDescription(/where the next pairing goes/i);
+    });
+
     it('ignores the click', async () => {
       const user = userEvent.setup();
       const { onDelete } = renderRow({ canDelete: false });
@@ -190,8 +168,10 @@ describe('OrderRow', () => {
   it('disables a dropdown and says so when the catalog failed to load', () => {
     renderRow({ readers: [], books: [], hasLoadError: true });
 
-    expect(screen.getByRole('combobox', { name: /reader/i })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: /book/i })).toBeDisabled();
+    expect(
+      screen.getByRole('combobox', { name: 'Reader name' }),
+    ).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Book title' })).toBeDisabled();
     expect(
       screen.getByRole('option', { name: 'Readers unavailable' }),
     ).toBeInTheDocument();
@@ -214,7 +194,9 @@ describe('OrderRow', () => {
   it('takes focus when the list asks it to', () => {
     renderRow({ focusRequestId: 1 });
 
-    expect(screen.getByRole('combobox', { name: /reader/i })).toHaveFocus();
+    expect(
+      screen.getByRole('combobox', { name: 'Reader name' }),
+    ).toHaveFocus();
   });
 
   it('takes focus again on a repeat request', async () => {
@@ -222,11 +204,15 @@ describe('OrderRow', () => {
     const { rerenderWith } = renderRow({ focusRequestId: 1 });
 
     // Something else steals focus between the two requests
-    await user.click(screen.getByRole('combobox', { name: /book/i }));
-    expect(screen.getByRole('combobox', { name: /reader/i })).not.toHaveFocus();
+    await user.click(screen.getByRole('combobox', { name: 'Book title' }));
+    expect(
+      screen.getByRole('combobox', { name: 'Reader name' }),
+    ).not.toHaveFocus();
 
     rerenderWith({ focusRequestId: 2 });
 
-    expect(screen.getByRole('combobox', { name: /reader/i })).toHaveFocus();
+    expect(
+      screen.getByRole('combobox', { name: 'Reader name' }),
+    ).toHaveFocus();
   });
 });

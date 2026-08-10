@@ -4,10 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { SelectOption } from '@/lib/library/types';
-import {
-  MAX_ORDER_ROWS,
-  type OrderRow as OrderRowState,
-} from '@/lib/redux/features/orders/types';
+import type { OrderRow as OrderRowState } from '@/lib/redux/features/orders/types';
 
 import LabeledSelect from './LabeledSelect';
 
@@ -17,9 +14,12 @@ interface OrderRowProps {
   position: number;
   readers: SelectOption[];
   books: SelectOption[];
-  isLast: boolean;
   canDelete: boolean;
-  canAdd: boolean;
+  /**
+   * This row is the trailing fully-empty draft — the always-present blank row
+   * the next pairing goes into. It cannot be deleted, and the hint says why.
+   */
+  isDraft: boolean;
   /** The catalog request failed, so empty dropdowns are an error, not a result. */
   hasLoadError: boolean;
   /**
@@ -32,7 +32,6 @@ interface OrderRowProps {
   focusRequestId: number | null;
   onReaderChange: (rowId: string, readerId: string) => void;
   onBookChange: (rowId: string, bookId: string) => void;
-  onAdd: () => void;
   onDelete: (rowId: string) => void;
 }
 
@@ -68,14 +67,12 @@ export default function OrderRow({
   position,
   readers,
   books,
-  isLast,
   canDelete,
-  canAdd,
+  isDraft,
   hasLoadError,
   focusRequestId,
   onReaderChange,
   onBookChange,
-  onAdd,
   onDelete,
 }: OrderRowProps) {
   const readerSelectRef = useRef<HTMLSelectElement>(null);
@@ -87,7 +84,6 @@ export default function OrderRow({
   }, [focusRequestId]);
 
   const deleteHintId = `delete-hint-${row.id}`;
-  const addHintId = `add-hint-${row.id}`;
 
   // `aria-disabled` rather than `disabled`: a disabled button drops out of the
   // tab order silently, so a keyboard user can't discover why the action is
@@ -99,25 +95,23 @@ export default function OrderRow({
     onDelete(row.id);
   };
 
-  const handleAdd = () => {
-    if (!canAdd) {
-      return;
-    }
-    onAdd();
-  };
-
   return (
     <li className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       <fieldset>
-        <legend className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Row {position}
-        </legend>
+        <legend className="sr-only">Row {position}</legend>
 
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+        <div className="grid gap-4 sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <span
+            aria-hidden="true"
+            className="flex h-10 items-center text-sm font-medium text-slate-500"
+          >
+            {position}
+          </span>
+
           <LabeledSelect
             id={`reader-${row.id}`}
             ref={readerSelectRef}
-            label="Reader"
+            label="Reader name"
             placeholder={placeholderFor(
               'Readers',
               'reader',
@@ -132,7 +126,7 @@ export default function OrderRow({
 
           <LabeledSelect
             id={`book-${row.id}`}
-            label="Book"
+            label="Book title"
             placeholder={placeholderFor(
               'Books',
               'book',
@@ -145,45 +139,40 @@ export default function OrderRow({
             onChange={(bookId) => onBookChange(row.id, bookId)}
           />
 
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={`Delete row ${position}`}
-              aria-disabled={!canDelete}
-              aria-describedby={canDelete ? undefined : deleteHintId}
-              onClick={handleDelete}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={`Delete row ${position}`}
+            aria-disabled={!canDelete}
+            aria-describedby={canDelete ? undefined : deleteHintId}
+            onClick={handleDelete}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          >
+            <svg
+              aria-hidden="true"
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <span aria-hidden="true">−</span>
-            </Button>
-
-            {isLast && (
-              <Button
-                type="button"
-                size="icon"
-                aria-label="Add row"
-                aria-disabled={!canAdd}
-                aria-describedby={canAdd ? undefined : addHintId}
-                onClick={handleAdd}
-                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-              >
-                <span aria-hidden="true">+</span>
-              </Button>
-            )}
-          </div>
+              <path d="M3 6h18" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              <path d="M10 11v6" />
+              <path d="M14 11v6" />
+            </svg>
+          </Button>
         </div>
 
         {!canDelete && (
           <p id={deleteHintId} className="sr-only">
-            A list always keeps at least one row.
-          </p>
-        )}
-
-        {isLast && !canAdd && (
-          <p id={addHintId} className="sr-only">
-            A list can hold at most {MAX_ORDER_ROWS} rows.
+            {isDraft
+              ? 'The empty row at the end is where the next pairing goes.'
+              : 'A list always keeps at least one row.'}
           </p>
         )}
       </fieldset>

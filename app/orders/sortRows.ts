@@ -1,5 +1,5 @@
 /**
- * Reader-column sort for the Orders list.
+ * Column sort for the Orders list.
  *
  * Pure display logic — the store always keeps rows in the order they were
  * added, and this module produces the sorted copy the list renders. Kept
@@ -10,52 +10,48 @@ import type { SelectOption } from '@/lib/library/types';
 import type { OrderRow } from '@/lib/redux/features/orders/types';
 
 /** Display-only sort state — lives in the component, never in the store. */
-export type ReaderSortDirection = 'none' | 'asc' | 'desc';
+export type SortDirection = 'none' | 'asc' | 'desc';
 
-/** What the sort button shows for each state. */
-export const SORT_DIRECTION_LABELS: Record<ReaderSortDirection, string> = {
-  none: 'off',
-  asc: 'A → Z',
-  desc: 'Z → A',
-};
-
-/** none → asc → desc → none, matching column-sort conventions. */
-export function nextSortDirection(
-  current: ReaderSortDirection,
-): ReaderSortDirection {
-  switch (current) {
-    case 'none':
-      return 'asc';
-    case 'asc':
-      return 'desc';
-    case 'desc':
-      return 'none';
-  }
-}
+/** The row column a sort can run on. */
+export type SortField = 'readerId' | 'bookId';
 
 /**
  * Sorted display copy of the rows — the input is never mutated, so turning
  * the sort off simply falls back to store order.
  *
- * Rows with no reader picked (or a persisted reader id that has dropped out
- * of the catalog) always sort last, in either direction: they have no name to
- * sort by, and keeping them at the end keeps a freshly added row — and its
- * add button — where the user expects it.
+ * The trailing draft is pinned: when the last row in store order is
+ * incomplete (missing a reader or a book), it is split off, only the
+ * preceding rows are sorted, and it is re-appended at the displayed end —
+ * the empty row where the next pairing goes should never sort into the
+ * middle of the list. At the row ceiling the last row is complete, so
+ * nothing is pinned and every row sorts.
+ *
+ * Among the sorted rows, one with no value in the sorted column (or a
+ * persisted id that has dropped out of the catalog) always sorts last, in
+ * either direction: it has no label to sort by.
  */
-export function sortRowsByReader(
+export function sortRows(
   rows: readonly OrderRow[],
-  readers: readonly SelectOption[],
-  direction: ReaderSortDirection,
+  field: SortField,
+  options: readonly SelectOption[],
+  direction: SortDirection,
 ): readonly OrderRow[] {
   if (direction === 'none') {
     return rows;
   }
 
-  const labelById = new Map(readers.map((reader) => [reader.id, reader.label]));
+  const lastRow = rows[rows.length - 1];
+  const lastIsDraft =
+    lastRow !== undefined && (!lastRow.readerId || !lastRow.bookId);
+  const sortable = lastIsDraft ? rows.slice(0, -1) : rows;
 
-  return [...rows].sort((a, b) => {
-    const aLabel = a.readerId ? labelById.get(a.readerId) : undefined;
-    const bLabel = b.readerId ? labelById.get(b.readerId) : undefined;
+  const labelById = new Map(options.map((option) => [option.id, option.label]));
+
+  const sorted = [...sortable].sort((a, b) => {
+    const aId = a[field];
+    const bId = b[field];
+    const aLabel = aId ? labelById.get(aId) : undefined;
+    const bLabel = bId ? labelById.get(bId) : undefined;
 
     if (aLabel === undefined && bLabel === undefined) {
       return 0;
@@ -71,4 +67,6 @@ export function sortRowsByReader(
       ? aLabel.localeCompare(bLabel)
       : bLabel.localeCompare(aLabel);
   });
+
+  return lastIsDraft ? [...sorted, lastRow] : sorted;
 }

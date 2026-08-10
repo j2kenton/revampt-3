@@ -12,7 +12,13 @@ import '@testing-library/jest-dom';
 import { legacy_createStore as createStore, type Store } from 'redux';
 import { Provider } from 'react-redux';
 
-import { deleteRow } from '@/lib/redux/features/orders/actions';
+import {
+  addRow,
+  deleteRow,
+  setBook,
+  setReader,
+} from '@/lib/redux/features/orders/actions';
+import { MAX_ORDER_ROWS } from '@/lib/redux/features/orders/types';
 import { rootReducer } from '@/lib/redux/rootReducer';
 import { StoreReadyContext } from '@/lib/redux/StoreReadyContext';
 import type { SelectOption } from '@/lib/library/types';
@@ -42,6 +48,15 @@ const books: SelectOption[] = [
  * inside it, not just the element carrying the class.
  */
 const VISIBLE_ONLY = { ignore: '.sr-only, .sr-only *' } as const;
+
+/**
+ * Exact accessible names, because the sort dropdowns ("Sort by reader name")
+ * would also match a /reader/i regex.
+ */
+const readerSelects = () =>
+  screen.getAllByRole<HTMLSelectElement>('combobox', { name: 'Reader name' });
+const bookSelects = () =>
+  screen.getAllByRole<HTMLSelectElement>('combobox', { name: 'Book title' });
 
 interface RenderOptions {
   hasLoadError?: boolean;
@@ -84,14 +99,8 @@ function renderList({
 
 /** Fills the single starting row with a valid pairing. */
 async function completeFirstRow(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(
-    screen.getByRole('combobox', { name: /reader/i }),
-    'r1',
-  );
-  await user.selectOptions(
-    screen.getByRole('combobox', { name: /book/i }),
-    'b1',
-  );
+  await user.selectOptions(readerSelects()[0], 'r1');
+  await user.selectOptions(bookSelects()[0], 'b1');
 }
 
 beforeEach(() => {
@@ -99,36 +108,124 @@ beforeEach(() => {
 });
 
 describe('OrderList', () => {
-  it('renders exactly one row on first load', () => {
+  it('renders exactly one blank row on first load, with no add button', () => {
     renderList();
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(screen.getAllByRole('combobox', { name: /reader/i })).toHaveLength(
-      1,
-    );
+    expect(readerSelects()).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: /add row/i }),
+    ).not.toBeInTheDocument();
   });
 
-  it('adds a second row when + is pressed', async () => {
+  describe('the trailing blank row', () => {
+    it('appears automatically when the last row gains both a reader and a book', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await user.selectOptions(readerSelects()[0], 'r1');
+      // Half a pairing is not enough
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+
+      await user.selectOptions(bookSelects()[0], 'b1');
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(readerSelects()[1]).toHaveValue('');
+      expect(bookSelects()[1]).toHaveValue('');
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'New blank row added below.',
+      );
+    });
+
+    it('leaves focus in the row the user just completed', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await completeFirstRow(user);
+
+      expect(bookSelects()[0]).toHaveFocus();
+    });
+
+    it('does not appear when a non-last row is edited', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await completeFirstRow(user);
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+      // Row 1 is complete but no longer last; re-editing it appends nothing
+      await user.selectOptions(readerSelects()[0], 'r2');
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('does not appear past the row ceiling', () => {
+      renderList({
+        seed: (store) => {
+          for (let i = 1; i < MAX_ORDER_ROWS; i += 1) {
+            store.dispatch(addRow());
+          }
+          const { rows } = store.getState().orders;
+          const last = rows[rows.length - 1];
+          store.dispatch(setReader(last.id, 'r1'));
+          store.dispatch(setBook(last.id, 'b1'));
+        },
+      });
+
+      // The list ends with a complete row, but it is already at the ceiling
+      expect(screen.getAllByRole('listitem')).toHaveLength(MAX_ORDER_ROWS);
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+
+    it('appears silently after rehydrating a list that ends complete', () => {
+      // The seed stands in for redux-persist restoring a saved, fully
+      // completed list: the draft must appear, but nothing just happened
+      // from the user's point of view, so the live region stays quiet.
+      renderList({
+        seed: (store) => {
+          store.dispatch(setReader('initial-row', 'r1'));
+          store.dispatch(setBook('initial-row', 'b1'));
+        },
+      });
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(readerSelects()[1]).toHaveValue('');
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+
+    it('cannot be deleted, and explains why', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await completeFirstRow(user);
+
+      const deleteButtons = screen.getAllByRole('button', {
+        name: /delete row/i,
+      });
+      expect(deleteButtons[0]).toHaveAttribute('aria-disabled', 'false');
+      expect(deleteButtons[1]).toHaveAttribute('aria-disabled', 'true');
+      expect(deleteButtons[1]).toHaveAccessibleDescription(
+        /where the next pairing goes/i,
+      );
+
+      await user.click(deleteButtons[1]);
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+  });
+
+  it('deletes a completed row and announces it', async () => {
     const user = userEvent.setup();
     renderList();
 
-    await user.click(screen.getByRole('button', { name: /add row/i }));
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    // The add button stays on the last row only
-    expect(screen.getAllByRole('button', { name: /add row/i })).toHaveLength(1);
-  });
-
-  it('deletes a row when two or more rows exist', async () => {
-    const user = userEvent.setup();
-    renderList();
-
-    await user.click(screen.getByRole('button', { name: /add row/i }));
+    await completeFirstRow(user);
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
 
     await user.click(screen.getAllByRole('button', { name: /delete row/i })[0]);
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Row 1 deleted. 1 row remaining.',
+    );
   });
 
   it('refuses to delete the last row, in the UI and in the store', async () => {
@@ -150,11 +247,8 @@ describe('OrderList', () => {
     const user = userEvent.setup();
     const store = renderList();
 
-    await user.click(screen.getByRole('button', { name: /add row/i }));
-
-    const readerSelects = screen.getAllByRole('combobox', { name: /reader/i });
-    await user.selectOptions(readerSelects[0], 'r1');
-    await user.selectOptions(readerSelects[1], 'r1');
+    await completeFirstRow(user);
+    await user.selectOptions(readerSelects()[1], 'r1');
 
     const { rows } = store.getState().orders;
     expect(rows[0].readerId).toBe('r1');
@@ -165,45 +259,15 @@ describe('OrderList', () => {
     const user = userEvent.setup();
     const store = renderList();
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /book/i }),
-      'b2',
-    );
+    await user.selectOptions(bookSelects()[0], 'b2');
 
     expect(store.getState().orders.rows[0].bookId).toBe('b2');
-  });
-
-  it('moves focus into the row it just created', async () => {
-    const user = userEvent.setup();
-    renderList();
-
-    await user.click(screen.getByRole('button', { name: /add row/i }));
-
-    const readerSelects = screen.getAllByRole('combobox', { name: /reader/i });
-    expect(readerSelects[1]).toHaveFocus();
-  });
-
-  it('announces rows being added and removed', async () => {
-    const user = userEvent.setup();
-    renderList();
-
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
-
-    await user.click(screen.getByRole('button', { name: /add row/i }));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Row 2 added. 2 rows total.',
-    );
-
-    await user.click(screen.getAllByRole('button', { name: /delete row/i })[1]);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Row 2 deleted. 1 row remaining.',
-    );
   });
 
   it('surfaces a failed catalog in the dropdowns themselves', () => {
     renderList({ hasLoadError: true });
 
-    expect(screen.getByRole('combobox', { name: /reader/i })).toBeDisabled();
+    expect(readerSelects()[0]).toBeDisabled();
     expect(
       screen.getByRole('option', { name: 'Readers unavailable' }),
     ).toBeInTheDocument();
@@ -223,11 +287,7 @@ describe('OrderList', () => {
       const user = userEvent.setup();
       const store = renderList({ rehydrated: false });
 
-      await user.click(screen.getByRole('button', { name: /add row/i }));
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /reader/i }),
-        'r1',
-      );
+      await user.selectOptions(readerSelects()[0], 'r1');
 
       // redux-persist's reconciler hard-overwrites a slice the REHYDRATE
       // action itself didn't change, so an edit accepted here would vanish
@@ -241,146 +301,279 @@ describe('OrderList', () => {
       const user = userEvent.setup();
       const store = renderList();
 
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /reader/i }),
-        'r1',
-      );
+      await user.selectOptions(readerSelects()[0], 'r1');
 
       expect(store.getState().orders.rows[0].readerId).toBe('r1');
     });
   });
 
   describe('sorting', () => {
-    it('sorts the displayed rows by reader without touching store order', async () => {
+    /** Two complete rows plus the trailing draft: Alan first, Ada second. */
+    async function buildTwoRows(user: ReturnType<typeof userEvent.setup>) {
+      await user.selectOptions(readerSelects()[0], 'r2'); // Alan Turing
+      await user.selectOptions(bookSelects()[0], 'b2'); // Foundation
+      await user.selectOptions(readerSelects()[1], 'r1'); // Ada Lovelace
+      await user.selectOptions(bookSelects()[1], 'b1'); // Dune
+    }
+
+    it('sorts the displayed rows by reader name without touching store order', async () => {
       const user = userEvent.setup();
       const store = renderList();
 
-      await user.click(screen.getByRole('button', { name: /add row/i }));
+      await buildTwoRows(user);
 
-      let readerSelects = screen.getAllByRole('combobox', { name: /reader/i });
-      await user.selectOptions(readerSelects[0], 'r2'); // Alan Turing
-      await user.selectOptions(readerSelects[1], 'r1'); // Ada Lovelace
-
-      const sortButton = screen.getByRole('button', {
-        name: /sort by reader/i,
+      const sortSelect = screen.getByRole('combobox', {
+        name: 'Sort by reader name',
       });
 
-      // A → Z: Ada's row displays first
-      await user.click(sortButton);
-      readerSelects = screen.getAllByRole('combobox', { name: /reader/i });
-      expect(readerSelects[0]).toHaveValue('r1');
+      // A → Z: Ada's row displays first; the draft stays last
+      await user.selectOptions(sortSelect, 'asc');
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r1',
+        'r2',
+        '',
+      ]);
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Rows sorted by reader, A to Z.',
+        'Rows sorted by reader name, A to Z.',
       );
 
       // Store order is untouched — sorting is display-only
       expect(store.getState().orders.rows.map((row) => row.readerId)).toEqual([
         'r2',
         'r1',
+        null,
       ]);
 
       // Z → A
-      await user.click(sortButton);
-      readerSelects = screen.getAllByRole('combobox', { name: /reader/i });
-      expect(readerSelects[0]).toHaveValue('r2');
+      await user.selectOptions(sortSelect, 'desc');
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r2',
+        'r1',
+        '',
+      ]);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Rows sorted by reader name, Z to A.',
+      );
 
-      // Off again: back to the order the rows were added in
-      await user.click(sortButton);
-      readerSelects = screen.getAllByRole('combobox', { name: /reader/i });
-      expect(readerSelects[0]).toHaveValue('r2');
+      // Unsorted again: back to the order the rows were added in
+      await user.selectOptions(sortSelect, '');
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r2',
+        'r1',
+        '',
+      ]);
+      expect(screen.getByRole('status')).toHaveTextContent(/sorting off/i);
     });
 
-    it('keeps a fresh empty row (and its add button) at the end while sorted', async () => {
+    it('sorts the displayed rows by book title', async () => {
       const user = userEvent.setup();
       renderList();
 
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /reader/i }),
-        'r2',
-      );
-      await user.click(screen.getByRole('button', { name: /sort by reader/i }));
-      await user.click(screen.getByRole('button', { name: /add row/i }));
+      await buildTwoRows(user); // Foundation first, Dune second
 
-      const readerSelects = screen.getAllByRole('combobox', {
-        name: /reader/i,
-      });
-      expect(readerSelects[0]).toHaveValue('r2');
-      expect(readerSelects[1]).toHaveValue('');
-      // The new row displays last, so it carries the single add button
-      expect(screen.getAllByRole('button', { name: /add row/i })).toHaveLength(
-        1,
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Sort by book title' }),
+        'asc',
       );
+
+      expect(bookSelects().map((select) => select.value)).toEqual([
+        'b1',
+        'b2',
+        '',
+      ]);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Rows sorted by book title, A to Z.',
+      );
+    });
+
+    it('resets the other dropdown when one is picked — the sorts do not compose', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await buildTwoRows(user);
+
+      const readerSort = screen.getByRole('combobox', {
+        name: 'Sort by reader name',
+      });
+      const bookSort = screen.getByRole('combobox', {
+        name: 'Sort by book title',
+      });
+
+      await user.selectOptions(readerSort, 'asc');
+      await user.selectOptions(bookSort, 'desc');
+
+      expect(readerSort).toHaveValue('');
+      expect(bookSort).toHaveValue('desc');
+      expect(bookSelects().map((select) => select.value)).toEqual([
+        'b2',
+        'b1',
+        '',
+      ]);
+    });
+
+    it('keeps a partially completed trailing row displayed last under either sort', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await buildTwoRows(user);
+      // Ada on the draft would sort first under A → Z if it were not pinned
+      await user.selectOptions(readerSelects()[2], 'r1');
+
+      const readerSort = screen.getByRole('combobox', {
+        name: 'Sort by reader name',
+      });
+      await user.selectOptions(readerSort, 'asc');
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r1',
+        'r2',
+        'r1',
+      ]);
+      expect(bookSelects()[2]).toHaveValue('');
+
+      await user.selectOptions(readerSort, 'desc');
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r2',
+        'r1',
+        'r1',
+      ]);
+
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Sort by book title' }),
+        'asc',
+      );
+      expect(bookSelects().map((select) => select.value)).toEqual([
+        'b1',
+        'b2',
+        '',
+      ]);
+    });
+
+    it('keeps a book-selected trailing draft displayed last under book sorting, in both directions', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await buildTwoRows(user);
+      // Dune on the draft would sort first under A → Z if it were not pinned
+      await user.selectOptions(bookSelects()[2], 'b1');
+
+      const bookSort = screen.getByRole('combobox', {
+        name: 'Sort by book title',
+      });
+
+      await user.selectOptions(bookSort, 'asc');
+      expect(bookSelects().map((select) => select.value)).toEqual([
+        'b1',
+        'b2',
+        'b1',
+      ]);
+      // The empty reader confirms the displayed-last row is the draft
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r1',
+        'r2',
+        '',
+      ]);
+
+      // Foundation on the draft would sort first under Z → A if not pinned
+      await user.selectOptions(bookSelects()[2], 'b2');
+      await user.selectOptions(bookSort, 'desc');
+      expect(bookSelects().map((select) => select.value)).toEqual([
+        'b2',
+        'b1',
+        'b2',
+      ]);
+      expect(readerSelects().map((select) => select.value)).toEqual([
+        'r2',
+        'r1',
+        '',
+      ]);
     });
   });
 
-  describe('reset', () => {
+  describe('clear all', () => {
     it('is marked unavailable while the list is pristine', () => {
       renderList();
 
-      const resetButton = screen.getByRole('button', { name: /reset list/i });
+      const clearButton = screen.getByRole('button', { name: /clear all/i });
 
-      expect(resetButton).toHaveAttribute('aria-disabled', 'true');
-      expect(resetButton).toHaveAccessibleDescription(/already empty/i);
+      expect(clearButton).toHaveAttribute('aria-disabled', 'true');
+      expect(clearButton).toHaveAccessibleDescription(/already empty/i);
     });
 
     it('restores a single empty row, announces it, and moves focus into it', async () => {
       const user = userEvent.setup();
       const store = renderList();
 
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /reader/i }),
-        'r1',
-      );
-      await user.click(screen.getByRole('button', { name: /add row/i }));
+      await completeFirstRow(user);
 
-      await user.click(screen.getByRole('button', { name: /reset list/i }));
+      await user.click(screen.getByRole('button', { name: /clear all/i }));
 
       expect(screen.getAllByRole('listitem')).toHaveLength(1);
       expect(store.getState().orders.rows).toEqual([
         { id: 'initial-row', readerId: null, bookId: null },
       ]);
 
-      const readerSelect = screen.getByRole('combobox', { name: /reader/i });
+      const readerSelect = readerSelects()[0];
       expect(readerSelect).toHaveValue('');
       expect(readerSelect).toHaveFocus();
-      expect(screen.getByRole('status')).toHaveTextContent(/list reset/i);
+      expect(screen.getByRole('status')).toHaveTextContent(/list cleared/i);
     });
 
-    it('announces and refocuses on a second reset too', async () => {
+    it('announces and refocuses on a second clear too', async () => {
       const user = userEvent.setup();
       renderList();
 
-      // First reset: focus and announcement both target the surviving row
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /reader/i }),
-        'r1',
-      );
-      await user.click(screen.getByRole('button', { name: /reset list/i }));
+      // First clear: focus and announcement both target the surviving row
+      await user.selectOptions(readerSelects()[0], 'r1');
+      await user.click(screen.getByRole('button', { name: /clear all/i }));
 
       // Dirty the same row again, which also moves focus off it
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /book/i }),
-        'b1',
-      );
-      expect(
-        screen.getByRole('combobox', { name: /reader/i }),
-      ).not.toHaveFocus();
+      await user.selectOptions(bookSelects()[0], 'b1');
+      expect(readerSelects()[0]).not.toHaveFocus();
 
-      // The second reset targets the identical row id with identical wording,
+      // The second clear targets the identical row id with identical wording,
       // so it only works if the requests are versioned rather than compared
       // by value.
-      await user.click(screen.getByRole('button', { name: /reset list/i }));
+      await user.click(screen.getByRole('button', { name: /clear all/i }));
 
-      expect(screen.getByRole('combobox', { name: /book/i })).toHaveValue('');
-      expect(screen.getByRole('combobox', { name: /reader/i })).toHaveFocus();
-      expect(screen.getByRole('status')).toHaveTextContent(/list reset/i);
+      expect(bookSelects()[0]).toHaveValue('');
+      expect(readerSelects()[0]).toHaveFocus();
+      expect(screen.getByRole('status')).toHaveTextContent(/list cleared/i);
     });
   });
 
   describe('saving', () => {
+    it('asks for a row before saving a list that only holds the draft', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /add at least one row before saving/i,
+      );
+      expect(saveOrdersMock).not.toHaveBeenCalled();
+    });
+
     it('blocks the save and explains, without a round trip, while a row is incomplete', async () => {
       const user = userEvent.setup();
       renderList();
+
+      // A half-filled trailing row is a started row, not a draft
+      await user.selectOptions(readerSelects()[0], 'r1');
+      await user.click(screen.getByRole('button', { name: /save list/i }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /both a reader and a book/i,
+      );
+      expect(saveOrdersMock).not.toHaveBeenCalled();
+    });
+
+    it('blocks the save when the auto-added trailing row has been half filled', async () => {
+      const user = userEvent.setup();
+      renderList();
+
+      await completeFirstRow(user);
+      await user.selectOptions(readerSelects()[1], 'r2');
 
       await user.click(screen.getByRole('button', { name: /save list/i }));
 
@@ -432,9 +625,7 @@ describe('OrderList', () => {
 
         // The selects are disabled and hold only a placeholder, so
         // "pick a reader and a book" would be impossible advice.
-        expect(
-          screen.getByRole('combobox', { name: /reader/i }),
-        ).toBeDisabled();
+        expect(readerSelects()[0]).toBeDisabled();
 
         await user.click(screen.getByRole('button', { name: /save list/i }));
 
@@ -463,7 +654,7 @@ describe('OrderList', () => {
         },
       });
 
-      expect(screen.getByRole('combobox', { name: /reader/i })).toHaveValue('');
+      expect(readerSelects()[0]).toHaveValue('');
 
       await user.click(screen.getByRole('button', { name: /save list/i }));
 
@@ -473,12 +664,15 @@ describe('OrderList', () => {
       expect(saveOrdersMock).not.toHaveBeenCalled();
     });
 
-    it('sends the rows and reports the saved count', async () => {
+    it('sends the rows without the trailing draft and counts pairings only', async () => {
       saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 1 });
       const user = userEvent.setup();
       renderList();
 
       await completeFirstRow(user);
+      // The auto-added draft is on screen but must not reach the server
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
       await user.click(screen.getByRole('button', { name: /save list/i }));
 
       // The same text lands in the sr-only live region too — query only the
@@ -503,10 +697,7 @@ describe('OrderList', () => {
         await screen.findByText(/saved 1 pairing\./i, VISIBLE_ONLY),
       ).toBeInTheDocument();
 
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: /book/i }),
-        'b2',
-      );
+      await user.selectOptions(bookSelects()[0], 'b2');
 
       expect(
         screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
@@ -526,8 +717,8 @@ describe('OrderList', () => {
       await completeFirstRow(user);
       await user.click(screen.getByRole('button', { name: /save list/i }));
 
-      // The user resets while the save is still in flight
-      await user.click(screen.getByRole('button', { name: /reset list/i }));
+      // The user clears the list while the save is still in flight
+      await user.click(screen.getByRole('button', { name: /clear all/i }));
 
       await act(async () => {
         resolveSave({ status: 'success', savedCount: 1 });
@@ -537,7 +728,7 @@ describe('OrderList', () => {
       expect(
         screen.queryByText(/saved 1 pairing\./i, VISIBLE_ONLY),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole('combobox', { name: /reader/i })).toHaveValue('');
+      expect(readerSelects()[0]).toHaveValue('');
     });
 
     it('shows the server-side rejection message when the action declines', async () => {

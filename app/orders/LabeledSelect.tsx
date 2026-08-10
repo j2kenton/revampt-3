@@ -11,6 +11,8 @@ interface LabeledSelectProps {
   value: string;
   options: SelectOption[];
   disabled: boolean;
+  /** Overrides the label colour — the sort dropdowns sit on a dark toolbar. */
+  labelClassName?: string;
   ref?: Ref<HTMLSelectElement>;
   onChange: (value: string) => void;
 }
@@ -28,12 +30,13 @@ export default function LabeledSelect({
   value,
   options,
   disabled,
+  labelClassName = 'text-slate-700',
   ref,
   onChange,
 }: LabeledSelectProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+      <label htmlFor={id} className={`text-sm font-medium ${labelClassName}`}>
         {label}
       </label>
       <select
