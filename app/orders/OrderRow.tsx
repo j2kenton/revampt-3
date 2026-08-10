@@ -96,10 +96,12 @@ export default function OrderRow({
   };
 
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="bg-white p-4">
       <fieldset>
         <legend className="sr-only">Row {position}</legend>
 
+        {/* The grid template must stay identical to the header grid in
+            OrderList.tsx or the columns drift. */}
         <div className="grid gap-4 sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <span
             aria-hidden="true"
@@ -121,6 +123,7 @@ export default function OrderRow({
             value={row.readerId ?? ''}
             options={readers}
             disabled={readers.length === 0}
+            labelClassName="text-slate-700 sm:sr-only"
             onChange={(readerId) => onReaderChange(row.id, readerId)}
           />
 
@@ -136,6 +139,7 @@ export default function OrderRow({
             value={row.bookId ?? ''}
             options={books}
             disabled={books.length === 0}
+            labelClassName="text-slate-700 sm:sr-only"
             onChange={(bookId) => onBookChange(row.id, bookId)}
           />
 

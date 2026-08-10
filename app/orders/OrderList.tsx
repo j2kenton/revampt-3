@@ -386,41 +386,6 @@ export default function OrderList({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap gap-3">
-        <div className="w-44">
-          <LabeledSelect
-            id="sort-by-reader"
-            label="Sort by reader name"
-            placeholder="Unsorted"
-            value={
-              sort.field === 'reader' && sort.direction !== 'none'
-                ? sort.direction
-                : ''
-            }
-            options={SORT_OPTIONS}
-            disabled={false}
-            labelClassName="text-slate-300"
-            onChange={(value) => handleSortChange('reader', value)}
-          />
-        </div>
-        <div className="w-44">
-          <LabeledSelect
-            id="sort-by-book"
-            label="Sort by book title"
-            placeholder="Unsorted"
-            value={
-              sort.field === 'book' && sort.direction !== 'none'
-                ? sort.direction
-                : ''
-            }
-            options={SORT_OPTIONS}
-            disabled={false}
-            labelClassName="text-slate-300"
-            onChange={(value) => handleSortChange('book', value)}
-          />
-        </div>
-      </div>
-
       {/* Unavailable actions use aria-disabled, not disabled, so they stay
           reachable and can explain themselves. Two click contracts, by design:
           an action blocked by something the user should act on (Save with no
@@ -439,10 +404,56 @@ export default function OrderList({
         </p>
       )}
 
+      {/* Column headers with their sort dropdowns, hidden below `sm` where
+          rows stack and there are no columns to head. A sibling of the list,
+          not an <li>, so it never counts as an "Order rows" entry. The grid
+          template must stay identical to the row grid in OrderRow.tsx or the
+          columns drift. */}
+      <div className="hidden gap-4 rounded-t-lg border border-slate-200 bg-white p-4 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <span aria-hidden="true" />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="text-sm font-medium text-slate-700">
+            Reader name
+          </span>
+          <LabeledSelect
+            id="sort-by-reader"
+            label="Sort by reader name"
+            placeholder="Unsorted"
+            value={
+              sort.field === 'reader' && sort.direction !== 'none'
+                ? sort.direction
+                : ''
+            }
+            options={SORT_OPTIONS}
+            disabled={false}
+            labelClassName="sr-only"
+            onChange={(value) => handleSortChange('reader', value)}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="text-sm font-medium text-slate-700">Book title</span>
+          <LabeledSelect
+            id="sort-by-book"
+            label="Sort by book title"
+            placeholder="Unsorted"
+            value={
+              sort.field === 'book' && sort.direction !== 'none'
+                ? sort.direction
+                : ''
+            }
+            options={SORT_OPTIONS}
+            disabled={false}
+            labelClassName="sr-only"
+            onChange={(value) => handleSortChange('book', value)}
+          />
+        </div>
+        <div aria-hidden="true" className="w-10" />
+      </div>
+
       <ul
         aria-label="Order rows"
         aria-busy={!isStoreReady}
-        className="space-y-4 pb-6"
+        className="mb-6 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white sm:rounded-t-none sm:border-t-0"
       >
         {displayRows.map((row, index) => (
           <OrderRow

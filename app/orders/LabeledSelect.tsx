@@ -11,7 +11,7 @@ interface LabeledSelectProps {
   value: string;
   options: SelectOption[];
   disabled: boolean;
-  /** Overrides the label colour — the sort dropdowns sit on a dark toolbar. */
+  /** Restyles or visually hides the label — the sort dropdowns use `sr-only`. */
   labelClassName?: string;
   ref?: Ref<HTMLSelectElement>;
   onChange: (value: string) => void;
@@ -47,7 +47,7 @@ export default function LabeledSelect({
         onChange={(event: ChangeEvent<HTMLSelectElement>) =>
           onChange(event.target.value)
         }
-        className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+        className="h-10 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (
