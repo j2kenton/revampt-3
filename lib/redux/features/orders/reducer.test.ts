@@ -15,7 +15,7 @@ import {
   setBook,
   setReader,
 } from './actions';
-import { ordersReducer } from './reducer';
+import { INITIAL_ROW_ID, ordersReducer } from './reducer';
 import {
   MAX_ORDER_ROWS,
   type OrderRow,
@@ -214,6 +214,20 @@ describe('ordersReducer', () => {
       );
 
       expect(next).toEqual({ rows: saved, savedRows: saved });
+    });
+
+    it('restores an empty snapshot as a real save, not a fresh install', () => {
+      const { state } = twoRows();
+
+      const next = ordersReducer(
+        state,
+        rehydrate({ orders: { savedRows: [] } }),
+      );
+
+      expect(next.savedRows).toEqual([]);
+      expect(next.rows).toEqual([
+        { id: INITIAL_ROW_ID, readerId: null, bookId: null },
+      ]);
     });
 
     it('leaves the rows unchanged for a legacy payload with no snapshot', () => {

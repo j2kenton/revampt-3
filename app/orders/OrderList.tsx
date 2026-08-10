@@ -191,6 +191,11 @@ export default function OrderList({
     ? CATALOG_UNAVAILABLE_MESSAGE
     : CATALOG_EMPTY_MESSAGE;
 
+  // An empty save has no ids to check against the catalog, so a broken or
+  // empty catalog is not a reason to block it — only a non-empty list needs
+  // `canSave` at all.
+  const saveBlockedByCatalog = savableRows.length > 0 && !canSave;
+
   const requestFocus = (rowId: string) => {
     setFocusRequest((previous) => nextRequest(previous, rowId));
   };
@@ -333,8 +338,9 @@ export default function OrderList({
 
     // Checked before completeness: with no catalog, every row looks unsavable,
     // and telling someone to pick a reader would point them at a disabled
-    // control with nothing in it.
-    if (!canSave) {
+    // control with nothing in it. Skipped when there is nothing to save —
+    // an empty list has no ids for the catalog to verify.
+    if (saveBlockedByCatalog) {
       setSaveResult({ status: 'error', message: saveBlockedMessage });
       return;
     }
@@ -408,7 +414,7 @@ export default function OrderList({
         </p>
       )}
 
-      {!canSave && (
+      {saveBlockedByCatalog && (
         <p id="save-hint" className="sr-only">
           {saveBlockedMessage}
         </p>
@@ -541,8 +547,8 @@ export default function OrderList({
           </Button>
           <Button
             type="button"
-            aria-disabled={isSaving || !canSave}
-            aria-describedby={canSave ? undefined : 'save-hint'}
+            aria-disabled={isSaving || saveBlockedByCatalog}
+            aria-describedby={saveBlockedByCatalog ? 'save-hint' : undefined}
             onClick={handleSave}
             className="bg-white text-slate-950 hover:bg-slate-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >

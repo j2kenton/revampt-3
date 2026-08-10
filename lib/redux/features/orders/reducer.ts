@@ -104,11 +104,17 @@ export const ordersReducer = (
       // snapshots) can never be hard-set over the running state.
       const savedRows = sanitizeSavedRows(action.payload?.orders?.savedRows);
 
-      if (savedRows && savedRows.length > 0) {
-        return { rows: savedRows, savedRows };
+      if (savedRows === null) {
+        return { ...state };
       }
 
-      return { ...state };
+      // A saved snapshot of zero rows is a real save, not "never saved" — the
+      // screen still needs its one blank row, but `savedRows` must stay `[]`
+      // rather than falling back to the `null` of a fresh install.
+      return {
+        rows: savedRows.length > 0 ? savedRows : [emptyRow(INITIAL_ROW_ID)],
+        savedRows,
+      };
     }
     default:
       return state;

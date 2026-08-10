@@ -54,6 +54,14 @@ export async function saveOrders(rows: OrderRow[]): Promise<SaveOrdersResult> {
     };
   }
 
+  // An empty list has no ids to verify, so it saves without ever touching
+  // the catalog — a catalog outage is not a reason to refuse clearing a list.
+  if (parsed.data.length === 0) {
+    console.info('[orders] Saved a list of 0 row(s)');
+
+    return { status: 'success', savedCount: 0 };
+  }
+
   const { readers, books, hasLoadError } = await getLibraryCatalog();
 
   if (hasLoadError) {

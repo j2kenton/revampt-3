@@ -596,9 +596,21 @@ describe('OrderList', () => {
       expect(saveOrdersMock).not.toHaveBeenCalled();
     });
 
+    /** Simulates a pairing chosen before the catalog request failed on reload. */
+    const seedCompleteRow = (store: Store) => {
+      store.dispatch({
+        type: 'orders/setReader',
+        payload: { rowId: 'initial-row', readerId: 'r1' },
+      });
+      store.dispatch({
+        type: 'orders/setBook',
+        payload: { rowId: 'initial-row', bookId: 'b1' },
+      });
+    };
+
     describe('when the catalog failed to load', () => {
-      it('marks save unavailable and says what to do about it', () => {
-        renderList({ hasLoadError: true });
+      it('marks save unavailable for a non-empty list and says what to do about it', () => {
+        renderList({ hasLoadError: true, seed: seedCompleteRow });
 
         const saveButton = screen.getByRole('button', { name: /save list/i });
 
@@ -608,7 +620,7 @@ describe('OrderList', () => {
 
       it('does not tell the user to fill in disabled, empty dropdowns', async () => {
         const user = userEvent.setup();
-        renderList({ hasLoadError: true });
+        renderList({ hasLoadError: true, seed: seedCompleteRow });
 
         await user.click(screen.getByRole('button', { name: /save list/i }));
 
@@ -617,11 +629,24 @@ describe('OrderList', () => {
         expect(alert).not.toHaveTextContent(/both a reader and a book/i);
         expect(saveOrdersMock).not.toHaveBeenCalled();
       });
+
+      it('still saves an empty list — there is nothing for the catalog to verify', async () => {
+        const user = userEvent.setup();
+        saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 0 });
+        renderList({ hasLoadError: true });
+
+        const saveButton = screen.getByRole('button', { name: /save list/i });
+        expect(saveButton).not.toHaveAttribute('aria-disabled', 'true');
+
+        await user.click(saveButton);
+
+        expect(saveOrdersMock).toHaveBeenCalledWith([]);
+      });
     });
 
     describe('when the catalog loaded but came back empty', () => {
-      it('marks save unavailable, without blaming a failure that did not happen', () => {
-        renderList({ catalogIsEmpty: true });
+      it('marks save unavailable for a non-empty list, without blaming a failure that did not happen', () => {
+        renderList({ catalogIsEmpty: true, seed: seedCompleteRow });
 
         const saveButton = screen.getByRole('button', { name: /save list/i });
 
@@ -634,7 +659,7 @@ describe('OrderList', () => {
 
       it('does not ask for a selection the dropdowns cannot offer', async () => {
         const user = userEvent.setup();
-        renderList({ catalogIsEmpty: true });
+        renderList({ catalogIsEmpty: true, seed: seedCompleteRow });
 
         // The selects are disabled and hold only a placeholder, so
         // "pick a reader and a book" would be impossible advice.
@@ -646,6 +671,19 @@ describe('OrderList', () => {
         expect(alert).toHaveTextContent(/no readers or books/i);
         expect(alert).not.toHaveTextContent(/both a reader and a book/i);
         expect(saveOrdersMock).not.toHaveBeenCalled();
+      });
+
+      it('still saves an empty list — there is nothing for the catalog to verify', async () => {
+        const user = userEvent.setup();
+        saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 0 });
+        renderList({ catalogIsEmpty: true });
+
+        const saveButton = screen.getByRole('button', { name: /save list/i });
+        expect(saveButton).not.toHaveAttribute('aria-disabled', 'true');
+
+        await user.click(saveButton);
+
+        expect(saveOrdersMock).toHaveBeenCalledWith([]);
       });
     });
 
