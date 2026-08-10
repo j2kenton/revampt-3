@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 
 import { Button } from '@/components/ui/button';
+import { fadeInUp } from '@/lib/motion';
 import type { SelectOption } from '@/lib/library/types';
 import type { OrderRow as OrderRowState } from '@/lib/redux/features/orders/types';
 
@@ -109,7 +111,18 @@ export default function OrderRow({
     // this row only pads its content — no border or divider of its own. The
     // last row gets extra bottom padding so the box's white background has
     // real breathing room below it, not just the content's own padding.
-    <li className={isLast ? 'p-4 pb-8' : 'p-4'}>
+    //
+    // motion.li animates in on mount only (initial="hidden" -> animate="show",
+    // no `exit`/AnimatePresence): a genuinely new row — the draft appended
+    // after completing the last one — eases in, while existing rows keep
+    // their DOM node across re-renders and never replay it. Deletion stays a
+    // synchronous unmount, same as before motion was added.
+    <motion.li
+      variants={fadeInUp}
+      initial="hidden"
+      animate="show"
+      className={`transition-colors hover:bg-parchment-dim/50 ${isLast ? 'p-4 pb-8' : 'p-4'}`}
+    >
       <fieldset>
         <legend className="sr-only">Row {position}</legend>
 
@@ -118,7 +131,7 @@ export default function OrderRow({
         <div className="grid gap-4 sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <span
             aria-hidden="true"
-            className="flex h-10 items-center text-sm font-medium text-slate-500"
+            className="flex h-10 items-center justify-center font-mono text-xs font-semibold text-brass-dark"
           >
             {position}
           </span>
@@ -136,7 +149,7 @@ export default function OrderRow({
             value={row.readerId ?? ''}
             options={readers}
             disabled={readers.length === 0}
-            labelClassName="text-slate-700 sm:sr-only"
+            labelClassName="text-ink/70 sm:sr-only"
             onChange={(readerId) => onReaderChange(row.id, readerId)}
           />
 
@@ -152,13 +165,13 @@ export default function OrderRow({
             value={row.bookId ?? ''}
             options={books}
             disabled={books.length === 0}
-            labelClassName="text-slate-700 sm:sr-only"
+            labelClassName="text-ink/70 sm:sr-only"
             onChange={(bookId) => onBookChange(row.id, bookId)}
           />
 
           <Button
             type="button"
-            variant="outline"
+            variant="stampIcon"
             size="icon"
             aria-label={`Delete row ${position}`}
             aria-disabled={!canDelete}
@@ -193,6 +206,6 @@ export default function OrderRow({
           </p>
         )}
       </fieldset>
-    </li>
+    </motion.li>
   );
 }

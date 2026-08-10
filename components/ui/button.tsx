@@ -20,6 +20,28 @@ const buttonVariants = cva(
         ghost:
           'hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50',
         link: 'text-slate-900 underline-offset-4 hover:underline dark:text-slate-50',
+        /**
+         * Card-catalog theme (see app/orders): a primary action styled like
+         * a rubber date stamp. The slight press-and-tilt on `active` is a
+         * pure-CSS stand-in for a stamp impression — no animation library
+         * needed for a one-shot press effect.
+         */
+        stamp:
+          'border border-brass/40 bg-forest text-parchment shadow-sm hover:bg-forest-light focus-visible:ring-brass active:scale-[0.97] active:rotate-[-0.5deg]',
+        /** Card-catalog theme: a quiet outline for use on the dark `ink` chrome. */
+        quiet:
+          'border border-parchment/25 bg-transparent text-parchment hover:bg-parchment/10 focus-visible:ring-brass',
+        /**
+         * Card-catalog theme: a small ink-stamp icon button for use on the
+         * light `parchment` rows. Deliberately has no `dark:` classes —
+         * every other variant above inverts on `prefers-color-scheme`
+         * (inherited from shadcn's default light/dark setup), which fought
+         * with this theme's own always-on colours and left the icon dark
+         * on a dark button in a browser set to dark mode. Fixed colours
+         * only, so it can't lose contrast to an OS setting.
+         */
+        stampIcon:
+          'border border-brass/30 bg-ink text-parchment hover:bg-maroon focus-visible:ring-brass',
       },
       size: {
         default: 'h-10 px-4 py-2',

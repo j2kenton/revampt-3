@@ -18,26 +18,33 @@ export const metadata: Metadata = {
  *
  * The dark surface is fixed rather than derived from `prefers-color-scheme`:
  * `globals.css` flips `--background` per OS setting, so any single heading
- * colour would be unreadable in one of the two modes. Row cards stay white
- * with dark text; only the page chrome is light-on-dark.
+ * colour would be unreadable in one of the two modes. Row cards stay on the
+ * `parchment` surface with ink text; only the page chrome (`ink`) is
+ * light-on-dark. The chrome carries a faint `bg-catalog-dots` texture and a
+ * serif display face — a card-catalog/circulation-desk theme, see
+ * globals.css for the palette and pattern definitions.
  */
 export default async function OrdersPage() {
   const { readers, books, hasLoadError, hasReadersLoadError, hasBooksLoadError } =
     await getLibraryCatalog();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-950">
+    <div className="bg-catalog-dots flex min-h-dvh flex-col bg-ink">
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-10 sm:px-6">
         <header className="mb-2">
-          <h1 className="text-3xl font-bold tracking-tight text-white">
+          <p className="text-xs font-semibold tracking-[0.2em] text-brass uppercase">
+            Circulation Desk
+          </p>
+          <h1 className="font-serif text-4xl font-semibold tracking-tight text-parchment">
             Books Borrowed
           </h1>
+          <div className="mt-3 h-px w-16 bg-brass/60" aria-hidden="true" />
         </header>
 
         {hasLoadError && (
           <p
             role="alert"
-            className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+            className="mb-6 rounded-sm border border-maroon/40 bg-maroon/15 p-4 text-sm text-parchment"
           >
             Could not load readers or books. Any rows you have already built are
             safe — please reload the page to try again.

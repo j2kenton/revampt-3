@@ -32,7 +32,7 @@ export default function LabeledSelect({
   value,
   options,
   disabled,
-  labelClassName = 'text-slate-700',
+  labelClassName = 'text-ink/70',
   compact = false,
   ref,
   onChange,
@@ -58,8 +58,8 @@ export default function LabeledSelect({
         }
         className={
           compact
-            ? 'h-7 w-auto cursor-pointer rounded-md border border-slate-300 bg-white pl-2 pr-[10px] text-xs text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
-            : 'h-10 w-full cursor-pointer rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
+            ? 'h-7 w-auto cursor-pointer rounded-sm border border-ink/20 bg-parchment pl-2 pr-[10px] text-xs text-ink shadow-sm focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass focus:ring-offset-2 focus:ring-offset-parchment disabled:cursor-not-allowed disabled:bg-parchment-dim disabled:text-ink/40'
+            : 'h-10 w-full cursor-pointer rounded-sm border border-ink/20 bg-parchment px-3 text-sm text-ink shadow-sm focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass focus:ring-offset-2 focus:ring-offset-parchment disabled:cursor-not-allowed disabled:bg-parchment-dim disabled:text-ink/40'
         }
       >
         <option value="">{placeholder}</option>

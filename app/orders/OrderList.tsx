@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 
 import { Button } from '@/components/ui/button';
+import { scaleIn } from '@/lib/motion';
 import type { SelectOption } from '@/lib/library/types';
 import {
   addRow,
@@ -439,17 +441,22 @@ export default function OrderList({
       <div className="pt-7 pb-16">
         {/* One bordered block, no gaps and no interior lines: the header and
             every row butt up directly against each other as one continuous
-            white surface, bordered only on the outside. */}
-        <div className="flex flex-col border border-slate-200 bg-white">
+            parchment surface, bordered only on the outside. (An earlier pass
+            put a repeating ruled-line texture across this whole block, but
+            its fixed period had no relation to each row's actual height, so
+            the lines cut across row content instead of reading as paper
+            texture — dropped rather than trying to keep it in sync with
+            variable row heights.) */}
+        <div className="flex flex-col border border-ink/15 bg-parchment shadow-sm">
           {/* Column headers with their sort dropdowns, hidden below `sm`
               where rows stack and there are no columns to head. A sibling of
               the list, not an <li>, so it never counts as an "Order rows"
               entry. The grid template must stay identical to the row grid in
               OrderRow.tsx or the columns drift. */}
-          <div className="hidden gap-4 p-4 pt-8 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <div className="hidden gap-4 border-b border-brass/30 p-4 pt-8 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <span aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
-              <span className="text-sm font-medium text-slate-700">
+              <span className="text-xs font-semibold tracking-widest text-ink/60 uppercase">
                 Reader name
               </span>
               <LabeledSelect
@@ -469,7 +476,7 @@ export default function OrderList({
               />
             </div>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="text-sm font-medium text-slate-700">
+              <span className="text-xs font-semibold tracking-widest text-ink/60 uppercase">
                 Book (Title, Authors)
               </span>
               <LabeledSelect
@@ -524,41 +531,54 @@ export default function OrderList({
           list is short (the page shell is a min-h-dvh flex column), and
           `sticky bottom-0` keeps it in view while a long list scrolls
           underneath. */}
-      <div className="sticky bottom-0 mt-auto border-t border-slate-800 bg-slate-950 py-4">
+      <div className="sticky bottom-0 mt-auto border-t border-brass/30 bg-ink py-4">
         {/* role="alert" announces on mount; the success line goes through the
             persistent status region below instead, which is more reliable
-            than mounting a status element with its content already in place. */}
+            than mounting a status element with its content already in place.
+            Both re-mount fresh each time they appear (conditional render, no
+            key reuse), so the scaleIn "stamp impression" replays on every
+            new result — a plain visual/opacity effect that doesn't delay
+            when the element lands in or leaves the DOM. */}
         {saveResult?.status === 'error' && (
-          <p
+          <motion.p
             role="alert"
-            className="mb-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            variants={scaleIn}
+            initial="hidden"
+            animate="show"
+            className="mb-3 rounded-sm border border-maroon/70 bg-maroon/40 p-3 text-sm text-parchment"
           >
             {saveResult.message}
-          </p>
+          </motion.p>
         )}
         {saveResult?.status === 'success' && (
-          <p className="mb-3 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          <motion.p
+            variants={scaleIn}
+            initial="hidden"
+            animate="show"
+            className="mb-3 rounded-sm border border-brass/60 bg-forest-light/40 p-3 text-sm text-parchment"
+          >
             Saved {entryCount(saveResult.savedCount)}.
-          </p>
+          </motion.p>
         )}
 
         <div className="flex justify-end gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="quiet"
             aria-disabled={isPristine}
             aria-describedby={isPristine ? 'reset-hint' : undefined}
             onClick={handleReset}
-            className="border-slate-700 bg-transparent text-white hover:bg-slate-800 hover:text-white aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >
             Clear all
           </Button>
           <Button
             type="button"
+            variant="stamp"
             aria-disabled={isSaving || saveBlockedByCatalog}
             aria-describedby={saveBlockedByCatalog ? 'save-hint' : undefined}
             onClick={handleSave}
-            className="bg-white text-slate-950 hover:bg-slate-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100 aria-disabled:active:rotate-0"
           >
             {isSaving ? 'Saving…' : 'Save list'}
           </Button>
