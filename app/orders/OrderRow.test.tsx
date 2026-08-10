@@ -52,6 +52,7 @@ function renderRow(props: Partial<ComponentProps<typeof OrderRow>> = {}) {
         books={books}
         canDelete={false}
         isDraft={false}
+        animateEntrance={false}
         hasReadersLoadError={false}
         hasBooksLoadError={false}
         focusRequestId={null}

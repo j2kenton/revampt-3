@@ -22,15 +22,19 @@ const buttonVariants = cva(
         link: 'text-slate-900 underline-offset-4 hover:underline dark:text-slate-50',
         /**
          * Card-catalog theme (see app/orders): a primary action styled like
-         * a rubber date stamp. The slight press-and-tilt on `active` is a
-         * pure-CSS stand-in for a stamp impression — no animation library
-         * needed for a one-shot press effect.
+         * a rubber date stamp. `transition` (not the base's `transition-colors`,
+         * which only covers colour properties and would otherwise win the
+         * `transition-property` conflict and drop this rule) is what makes the
+         * press-and-tilt on `active` ease instead of snapping — a pure-CSS
+         * stand-in for a stamp impression, no animation library needed. Ring
+         * stays `brass` (≈5.8:1 against `ink`, its actual surrounding surface
+         * via `ring-offset-ink` — passes the 3:1 non-text contrast minimum).
          */
         stamp:
-          'border border-brass/40 bg-forest text-parchment shadow-sm hover:bg-forest-light focus-visible:ring-brass active:scale-[0.97] active:rotate-[-0.5deg]',
+          'border border-brass/40 bg-forest text-parchment shadow-sm transition hover:bg-forest-light focus-visible:ring-brass focus-visible:ring-offset-ink active:scale-[0.97] active:rotate-[-0.5deg]',
         /** Card-catalog theme: a quiet outline for use on the dark `ink` chrome. */
         quiet:
-          'border border-parchment/25 bg-transparent text-parchment hover:bg-parchment/10 focus-visible:ring-brass',
+          'border border-parchment/25 bg-transparent text-parchment hover:bg-parchment/10 focus-visible:ring-brass focus-visible:ring-offset-ink',
         /**
          * Card-catalog theme: a small ink-stamp icon button for use on the
          * light `parchment` rows. Deliberately has no `dark:` classes —
@@ -39,9 +43,14 @@ const buttonVariants = cva(
          * with this theme's own always-on colours and left the icon dark
          * on a dark button in a browser set to dark mode. Fixed colours
          * only, so it can't lose contrast to an OS setting.
+         *
+         * Ring is `forest`, not `brass`: brass against this button's actual
+         * surrounding surface (`parchment`, via `ring-offset-parchment`) is
+         * only ≈2.55:1 — below the 3:1 WCAG non-text contrast minimum. Forest
+         * clears it at ≈7.9:1.
          */
         stampIcon:
-          'border border-brass/30 bg-ink text-parchment hover:bg-maroon focus-visible:ring-brass',
+          'border border-brass/30 bg-ink text-parchment hover:bg-maroon focus-visible:ring-forest focus-visible:ring-offset-parchment',
       },
       size: {
         default: 'h-10 px-4 py-2',

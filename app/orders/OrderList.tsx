@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, MotionConfig } from 'framer-motion';
 
 import { Button } from '@/components/ui/button';
 import { scaleIn } from '@/lib/motion';
@@ -123,6 +123,17 @@ export default function OrderList({
 
   const dispatch = useAppDispatch();
   const rows = useAppSelector((state) => state.orders.rows);
+
+  // Row ids present at the very first render — server and client alike, since
+  // this runs once via useState's lazy initializer before any dispatch, and
+  // the store's initial state (one empty row, fixed id) is identical on both.
+  // Rows in this set render already-visible (`initial={false}` in OrderRow);
+  // everything else — a row appended after a user action, or the rows a
+  // REHYDRATE swaps in — is a genuine client-side arrival and gets the
+  // mount-in animation. Without this split, `motion.li`'s `initial="hidden"`
+  // would server-render every row at `opacity:0`, so the form stays blank
+  // until hydration finishes (or invisible outright if JS never runs).
+  const [initialRowIds] = useState(() => new Set(rows.map((row) => row.id)));
 
   // Rehydration lands just after mount, and until it does these rows are
   // initial state rather than the user's saved list. Writes are refused in
@@ -410,7 +421,7 @@ export default function OrderList({
   };
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {/* Unavailable actions use aria-disabled, not disabled, so they stay
           reachable and can explain themselves. Two click contracts, by design:
           an action blocked by something the user should act on (Save with no
@@ -456,7 +467,7 @@ export default function OrderList({
           <div className="hidden gap-4 border-b border-brass/30 p-4 pt-8 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <span aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
-              <span className="text-xs font-semibold tracking-widest text-ink/60 uppercase">
+              <span className="text-xs font-semibold tracking-widest text-ink/70 uppercase">
                 Reader name
               </span>
               <LabeledSelect
@@ -476,7 +487,7 @@ export default function OrderList({
               />
             </div>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="text-xs font-semibold tracking-widest text-ink/60 uppercase">
+              <span className="text-xs font-semibold tracking-widest text-ink/70 uppercase">
                 Book (Title, Authors)
               </span>
               <LabeledSelect
@@ -513,6 +524,7 @@ export default function OrderList({
                 canDelete={rows.length > 1 && row.id !== trailingDraftId}
                 isDraft={row.id === trailingDraftId}
                 isLast={index === displayRows.length - 1}
+                animateEntrance={!initialRowIds.has(row.id)}
                 hasReadersLoadError={hasReadersLoadError}
                 hasBooksLoadError={hasBooksLoadError}
                 focusRequestId={
@@ -594,6 +606,6 @@ export default function OrderList({
           <span key={announcement.id}>{announcement.value}</span>
         )}
       </p>
-    </>
+    </MotionConfig>
   );
 }

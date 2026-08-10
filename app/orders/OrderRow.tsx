@@ -25,6 +25,12 @@ interface OrderRowProps {
   /** Last row in display order — gets extra bottom padding inside the box. */
   isLast?: boolean;
   /**
+   * Whether this row should play its mount-in animation. False for every row
+   * present at the very first render (see OrderList's `initialRowIds`) so the
+   * server-rendered form is never stuck at `opacity:0` before hydration.
+   */
+  animateEntrance: boolean;
+  /**
    * Tracked per source, not as one combined flag: the reader and book
    * requests fail independently, so a select whose own source loaded fine
    * must never claim to be unavailable just because the other one failed.
@@ -79,6 +85,7 @@ export default function OrderRow({
   canDelete,
   isDraft,
   isLast = false,
+  animateEntrance,
   hasReadersLoadError,
   hasBooksLoadError,
   focusRequestId,
@@ -109,17 +116,19 @@ export default function OrderRow({
   return (
     // The list and header share one border/background (see OrderList.tsx);
     // this row only pads its content — no border or divider of its own. The
-    // last row gets extra bottom padding so the box's white background has
+    // last row gets extra bottom padding so the box's parchment background has
     // real breathing room below it, not just the content's own padding.
     //
     // motion.li animates in on mount only (initial="hidden" -> animate="show",
     // no `exit`/AnimatePresence): a genuinely new row — the draft appended
     // after completing the last one — eases in, while existing rows keep
     // their DOM node across re-renders and never replay it. Deletion stays a
-    // synchronous unmount, same as before motion was added.
+    // synchronous unmount, same as before motion was added. `animateEntrance`
+    // further limits "hidden" to rows that didn't exist at first render —
+    // see OrderList's `initialRowIds` for why (SSR/pre-hydration visibility).
     <motion.li
       variants={fadeInUp}
-      initial="hidden"
+      initial={animateEntrance ? 'hidden' : false}
       animate="show"
       className={`transition-colors hover:bg-parchment-dim/50 ${isLast ? 'p-4 pb-8' : 'p-4'}`}
     >
@@ -129,9 +138,13 @@ export default function OrderRow({
         {/* The grid template must stay identical to the header grid in
             OrderList.tsx or the columns drift. */}
         <div className="grid gap-4 sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          {/* text-ink/70 (≈5.8:1 on parchment), not brass-dark (≈4.2:1) — this
+              is 12px text, which needs 4.5:1 regardless of aria-hidden: that
+              attribute only removes it from the accessibility tree, it
+              doesn't exempt visible text from contrast requirements. */}
           <span
             aria-hidden="true"
-            className="flex h-10 items-center justify-center font-mono text-xs font-semibold text-brass-dark"
+            className="flex h-10 items-center justify-center font-mono text-xs font-semibold text-ink/70"
           >
             {position}
           </span>
