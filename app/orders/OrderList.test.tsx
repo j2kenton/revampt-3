@@ -556,16 +556,15 @@ describe('OrderList', () => {
   });
 
   describe('saving', () => {
-    it('asks for a row before saving a list that only holds the draft', async () => {
+    it('saves a list that only holds the draft as an empty list', async () => {
       const user = userEvent.setup();
+      saveOrdersMock.mockResolvedValue({ status: 'success', savedCount: 0 });
       renderList();
 
       await user.click(screen.getByRole('button', { name: /save list/i }));
 
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        /add at least one row before saving/i,
-      );
-      expect(saveOrdersMock).not.toHaveBeenCalled();
+      expect(saveOrdersMock).toHaveBeenCalledWith([]);
+      expect(screen.getByText(/saved 0 pairings/i, VISIBLE_ONLY)).toBeInTheDocument();
     });
 
     it('blocks the save and explains, without a round trip, while a row is incomplete', async () => {

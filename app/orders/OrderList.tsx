@@ -79,8 +79,6 @@ const CATALOG_UNAVAILABLE_MESSAGE =
 const CATALOG_EMPTY_MESSAGE =
   'There are no readers or books to choose from, so the list cannot be saved yet.';
 
-const EMPTY_LIST_MESSAGE = 'Add at least one row before saving.';
-
 /** Shared by both sort dropdowns; the placeholder option is "Unsorted". */
 const SORT_OPTIONS: SelectOption[] = [
   { id: 'asc', label: 'A → Z' },
@@ -338,12 +336,6 @@ export default function OrderList({
     // control with nothing in it.
     if (!canSave) {
       setSaveResult({ status: 'error', message: saveBlockedMessage });
-      return;
-    }
-
-    // Only the trailing draft exists — there is nothing to save yet.
-    if (savableRows.length === 0) {
-      setSaveResult({ status: 'error', message: EMPTY_LIST_MESSAGE });
       return;
     }
 

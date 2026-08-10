@@ -17,7 +17,4 @@ export const savedRowSchema = z.object({
   bookId: z.string().min(1),
 });
 
-export const savedRowsSchema = z
-  .array(savedRowSchema)
-  .min(1)
-  .max(MAX_ORDER_ROWS);
+export const savedRowsSchema = z.array(savedRowSchema).max(MAX_ORDER_ROWS);

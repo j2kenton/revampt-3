@@ -76,10 +76,10 @@ describe('saveOrders', () => {
     expect(result.status).toBe('error');
   });
 
-  it('rejects an empty list and says to add a row', async () => {
-    await expect(saveOrders([])).resolves.toMatchObject({
-      status: 'error',
-      message: expect.stringMatching(/add at least one row/i),
+  it('accepts an empty list and reports zero saved', async () => {
+    await expect(saveOrders([])).resolves.toEqual({
+      status: 'success',
+      savedCount: 0,
     });
   });
 

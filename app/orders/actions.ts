@@ -18,7 +18,7 @@ export type SaveOrdersResult =
 /**
  * Turns a validation failure into something the user can act on.
  *
- * Array-level issues (empty `path`) are the count bounds; anything with a
+ * An array-level issue (empty `path`) is the row ceiling; anything with a
  * deeper path is a row that is missing a selection. Reporting them all as
  * "add a reader and a book" would leave someone at the ceiling with no way to
  * work out that they need to *remove* rows.
@@ -28,10 +28,6 @@ function describeShapeFailure(issues: readonly ZodIssue[]): string {
 
   if (countIssue?.code === 'too_big') {
     return `A list can hold at most ${MAX_ORDER_ROWS} rows. Please remove some before saving.`;
-  }
-
-  if (countIssue?.code === 'too_small') {
-    return 'Add at least one row before saving.';
   }
 
   return INCOMPLETE_ROW_MESSAGE;
